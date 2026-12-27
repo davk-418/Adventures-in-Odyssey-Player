@@ -1,0 +1,15 @@
+# Your own settings, playlists and listening history
+data/
+
+# Never publish audio
+*.mp3
+*.m4a
+*.m4b
+*.opus
+*.aiopl
+
+__pycache__/
+.venv/
+.DS_Store
+*.har
+aio_client.json
