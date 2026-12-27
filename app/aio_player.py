@@ -27,7 +27,7 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V1.6"
+VERSION = "V1.7"
 AUDIO = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".opus": "audio/ogg"}
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -98,6 +98,17 @@ def clean_cover(recs, fallback, number):
         return fallback
     top = max(dict.fromkeys(art), key=art.count)
     return top if art.count(top) >= 3 else art[0]
+
+
+def album_cover_list():
+    """(number, suffix) of the episodes in album_covers.txt: they show the album's cover, not their own."""
+    try:
+        lines = [l for l in (BUNDLED.parent / "album_covers.txt").read_text(encoding="utf-8-sig", errors="replace")
+                 .splitlines() if not l.lstrip().startswith(";")]
+    except OSError:
+        return set()
+    found = (re.match(r"\s*#?\s*0*(\d+)([a-z]?)\b", part, re.I) for part in ",".join(lines).split(","))
+    return {(int(m.group(1)), m.group(2).lower()) for m in found if m}
 
 
 class Catalog:
@@ -258,8 +269,20 @@ def scan(folder, catalog, cache=None, progress=None):
         if have is None and url:
             have = next((i["n"] for i in items if i["art"] == url), None)
         boxes[album] = [have, url]
+    plain = album_cover_list()
     for item in items:
         item["box"] = boxes.get(item["album"])
+        if (item["number"], item["suffix"].lower()) not in plain:
+            continue
+        rec = catalog.match(paths[item["n"]].stem, item["title"], item["album"])
+        col = next((c for c in [rec.get("collection")] + list(rec.get("also") or [])
+                    if c and c.get("kind") == "album"), None) if rec else None
+        url = catalog.album_cover(col) if col else ""
+        if url:
+            have = next((i["n"] for i in items if i["art"] == url), None)
+            item["plain"], item["art"] = [have, url], url
+            if have is not None:
+                item["cover"] = have
     cache.clear()
     cache.update(fresh)
     return items, paths

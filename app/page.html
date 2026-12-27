@@ -249,7 +249,7 @@ function starsFor(i,after){const box=el("span",{className:"stars"}),mine=user.ra
 /* ---------- covers ---------- */
 function art(i,album){const box=el("div",{className:"art"});const none=()=>{box.classList.add("none");box.replaceChildren(icon("note"))};if(!i){none();return box}
  // an episode shows its own picture; an album shows the album's cover
- const own=[`cover/${i.cover}?v=${S.scans}`,`cover/${i.n}?v=${S.scans}`,i.art],whole=album&&i.box?[i.box[0]!=null&&`cover/${i.box[0]}?v=${S.scans}`,i.box[1]]:[];
+ const own=[`cover/${i.cover}?v=${S.scans}`,`cover/${i.n}?v=${S.scans}`,i.art],pick=album&&i.box?i.box:i.plain,whole=pick?[pick[0]!=null&&`cover/${pick[0]}?v=${S.scans}`,pick[1]]:[];
  const tries=[...new Set([...whole,...own].filter(Boolean))];
  const img=el("img",{alt:"",loading:"lazy",decoding:"async",draggable:false});img.onerror=()=>{if(tries.length)img.src=tries.shift();else none()};img.src=tries.shift();box.append(img);return box}
 
