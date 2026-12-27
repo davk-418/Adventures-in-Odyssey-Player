@@ -30,6 +30,9 @@ Add new downloads with **Read the folder again** under **Folders**.
 - A large player view with the cover and the Up Next queue (click the cover in the bottom bar)
 - Up Next queue: play next, drag to reorder, autoplay, continuous play, remove completed
 - Playlists you can reorder by dragging, including opening and saving `.aiopl` files
+- Listening stats by day, week, month and year: time listened, episodes finished and most played
+- Color themes, and an optional cover glow behind the big player
+- Shrink the Up Next side of the big player, and clear "Continue listening"
 - Favorites, your own star ratings, "listened" marks and resume where you stopped
 
 Each episode's **...** button has play next, add to a playlist, rating and mark as listened.
@@ -41,8 +44,10 @@ Each episode's **...** button has play next, add to a playlist, rating and mark 
 | / | search |
 | Esc | close the player view or clear the search |
 
-Everything is kept in the `data` folder next to the program (your lists and positions are in
-`library.json`; keep that file if you move the program). Nothing is sent anywhere. The one
+Your history, stats and playlists are kept in your user folder, not in the program folder, so installing a
+new version keeps them. That folder is `%APPDATA%\AIO Player` on Windows,
+`~/Library/Application Support/AIO Player` on Mac and `~/.local/share/AIO Player` on Linux.
+Nothing is sent anywhere. The one
 exception: if a file has no cover inside it, the cover is loaded from the web address in the catalog.
 
 Episode descriptions, characters and crew are not shown, because the catalog does not include them.

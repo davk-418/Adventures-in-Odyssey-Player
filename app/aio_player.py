@@ -9,6 +9,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -26,10 +27,23 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V1.3"
+VERSION = "V1.6"
 AUDIO = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".opus": "audio/ogg"}
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+
+
+def data_folder():
+    """Where your history, stats and playlists live: outside the program, so a new version keeps them."""
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
+    return Path(base) / "AIO Player"
+
+
+DATA = data_folder()
 BUNDLED = Path(__file__).resolve().parent / "catalog.json"     # comes with the player
 
 
@@ -330,7 +344,7 @@ class Player:
 
     def save(self, body):
         with self.lock:
-            for key in ("progress", "favorites", "ratings", "playlists", "queue", "current", "options"):
+            for key in ("progress", "favorites", "ratings", "playlists", "queue", "current", "options", "stats"):
                 if key in body:
                     self.user[key] = body[key]
             if isinstance(body.get("heard"), dict):     # one or a few episodes' positions
@@ -480,11 +494,19 @@ def make_server(player, token):
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
 
 
+def move_old_data():
+    """Versions before 1.6 kept everything in a "data" folder next to the program. Copy it over once."""
+    old = ROOT / "data"
+    if old.is_dir() and not (DATA / "library.json").exists() and not (DATA / "settings.json").exists():
+        shutil.copytree(old, DATA, dirs_exist_ok=True)      # the old folder stays, as a backup
+
+
 def main():
     if mutagen is None:
         print("This needs mutagen:   pip install mutagen pywebview")
         return 1
     token = secrets.token_urlsafe(18)
+    move_old_data()
     player = Player()
     server = make_server(player, token)
     address = f"http://127.0.0.1:{server.server_port}/{token}/"
