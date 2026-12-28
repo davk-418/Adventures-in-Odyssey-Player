@@ -5,6 +5,14 @@ computer. It does not download anything or sign in to the Club.
 
 This is a fan project. It is not made or endorsed by Focus on the Family.
 
+## Screenshots
+
+![An album page](screenshots/album.jpg)
+
+![The big player with Up Next](screenshots/player.jpg)
+
+![The big player with cover glow](screenshots/cover-glow.jpg)
+
 ## What you need
 
 - Python 3.10 or newer
