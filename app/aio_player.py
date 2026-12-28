@@ -4,6 +4,7 @@ It reads catalog.json and a folder (with all its subfolders), and shows a librar
 Up Next queue. Everything stays on this computer: the page is served to this program only.
 Needs mutagen (tags and covers); pywebview gives it a window, otherwise it opens in your browser."""
 import base64
+import html
 import json
 import mimetypes
 import os
@@ -13,6 +14,7 @@ import shutil
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,7 +29,10 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V1.7"
+VERSION = "V1.8"
+API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
+BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+           "Chrome/130.0.0.0 Safari/537.36")
 AUDIO = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".opus": "audio/ogg"}
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -123,36 +128,100 @@ class Catalog:
             if r.get("number") is not None:
                 self.numbers.setdefault((r["number"], (r.get("suffix") or "").lower()), []).append(r)
             self.titles.setdefault(norm(r.get("title")), []).append(r)
+        self.list_covers = self.add_lists((data.get("lists") or []) if isinstance(data, dict) else [])
         self.members = {}                       # collection -> [(position, record)]
         for r in self.records:
             for col in [r.get("collection")] + list(r.get("also") or []):
                 if col:
                     self.members.setdefault(group_key(col), []).append((col.get("track") or 0, r))
 
+    def add_lists(self, lists):
+        """The Club's series and collections are listed apart from the episodes: file the episodes under them.
+        Returns {group key: that list's own picture}."""
+        by_id = {r.get("id"): r for r in self.records if r.get("id")}
+        covers = {}
+        for group in lists:
+            kind = {"series": "series", "collection": "special"}.get(group.get("kind"))
+            if not kind:
+                continue
+            name = re.sub(r"^#\s*[\d.]+\s*½?\s*:\s*", "", str(group.get("name") or ""))
+            members = [by_id[i] for i in group.get("items") or [] if i in by_id]
+            for track, r in enumerate(members, 1):
+                have = [c for c in [r.get("collection")] + list(r.get("also") or []) if c]
+                if not any(c.get("kind") == kind and norm(c.get("title")) == norm(name) for c in have):
+                    r["also"] = list(r.get("also") or []) + [
+                        {"kind": kind, "number": None, "title": name, "track": track}]
+            covers[group_key({"kind": kind, "title": name})] = group.get("cover") or ""
+        return covers
+
+    def group_named(self, album):
+        """The album, season or other group an album tag names, however it is spelled. For files whose episode
+        the catalog cannot place there: "#40 Out of Control" and "Album 40: ..." are the same shelf."""
+        text = album.strip()
+        season = re.fullmatch(r"(?i)(?:club\s*)?season\s*(\d+)", text)
+        numbered = re.match(r"(?i)(?:#|album\s*#?)\s*0*(\d+)", text)
+        name = norm(text)
+        for key in self.members:
+            col = next((c for _, r in self.members[key] for c in [r.get("collection")] + list(r.get("also") or [])
+                        if c and group_key(c) == key), None)
+            if not col:
+                continue
+            kind, number = col.get("kind"), col.get("number")
+            if (season and kind == "club_season" and number == int(season.group(1))
+                    or numbered and kind == "album" and number == int(numbered.group(1))
+                    or name in (norm(col.get("title")), norm(shelf_name(col)))):
+                return col
+        return None
+
     def album_cover(self, col):
         """The web address of a collection's own picture, chosen the way AIO Downloader chooses it."""
         recs = [r for _, r in sorted(self.members.get(group_key(col), []), key=lambda m: m[0])]
         if not recs:
             return ""
-        own = recs[0].get("cover") or ""
+        own = self.list_covers.get(group_key(col)) or recs[0].get("cover") or ""
         number = col.get("number") if col.get("kind") == "album" else None
         if col.get("kind") in ("album", "club_season") or NUMBER_BADGE.search(own):
             return clean_cover(recs, own, number)
         return own
 
     def match(self, stem, title, album):
-        """The catalog record for a file, from its number and title."""
-        m = re.search(r"#0*(\d+)([a-z]?)\b", stem, re.I)
-        found = self.numbers.get((int(m.group(1)), m.group(2).lower())) if m else None
-        if not found:
-            found = self.titles.get(norm(title)) or self.titles.get(norm(re.sub(r"^\d+\s+", "", stem)))
+        """The catalog record for a file, from its number and title. Files from other programs name things
+        every which way ("#1,021 Out of the Spotlight", "05 - Whit's Flop"), so both are cleaned first."""
+        keys = [norm(t) for t in (title, strip_number(title), strip_number(stem)) if norm(t)]
+        by_title = next((self.titles[k] for k in keys if k in self.titles), [])
+        books = [r for r in by_title if (r.get("collection") or {}).get("kind") == "audiobook"]
+        if norm(album) in ("audiobook", "audiobooks"):      # an audiobook's number is not an episode number
+            return books[0] if books else None
+        by_title = [r for r in by_title if r not in books] or books
+        m = NUMBERED.search(stem) or NUMBERED.search(title or "")
+        found = self.numbers.get((int(m.group(1).replace(",", "")), m.group(2).lower())) if m else None
+        if not found or (by_title and not any(r in by_title for r in found)):
+            found = by_title or found                       # the title names a different episode than the number
         if not found:
             return None
 
         def closeness(r):
             col = r.get("collection") or {}
-            return (norm(r.get("title")) == norm(title), bool(col.get("title")) and norm(col["title"]) in norm(album))
+            return (norm(r.get("title")) in keys, bool(col.get("title")) and norm(col["title"]) in norm(album))
         return max(found, key=closeness)
+
+
+NUMBERED = re.compile(r"#\s*0*(\d{1,3}(?:,\d{3})+|\d+)([a-z]?)\b", re.I)
+
+
+def strip_number(text):
+    """A title without the episode or track number in front of it."""
+    return re.sub(r"^\s*(?:#\s*[\d,]+[a-z]?\b|\d{1,4}\s*[-–._]|0\d+\b)[\s:.\-–_]*", "", text or "").strip()
+
+
+def shelf_name(col):
+    """The one name a group is shown under, however the file's own tag spells it."""
+    kind, number, title = col.get("kind"), col.get("number"), col.get("title")
+    if kind == "album":
+        return f"Album {number} - {title}" if number is not None else str(title)
+    if kind == "club_season":
+        return f"Club Season {number}"
+    return "Audiobooks" if kind == "audiobook" else str(title)
 
 
 def tags_of(path):
@@ -197,15 +266,38 @@ def cover_of(path):
 def collection_for(rec, album):
     """The record's collection (or one it is "also" in) that the file's album tag names, or None."""
     name = norm(album)
-    for col in [rec.get("collection")] + list(rec.get("also") or []):
-        if not col:
-            continue
-        if col.get("kind") == "club_season":
-            if name == norm(f"Club Season {col.get('number')}"):
-                return col
-        elif col.get("title") and norm(col["title"]) in name:
+    cols = [c for c in [rec.get("collection")] + list(rec.get("also") or []) if c]
+    for col in cols:                                     # the exact name first: one name can contain another
+        if name == norm(shelf_name(col)) or name == norm(col.get("title")):
             return col
-    return None
+    season = re.fullmatch(r"(?i)(?:club\s*)?season\s*(\d+)", album.strip())
+    numbered = re.match(r"(?i)(?:#|album\s*#?)\s*0*(\d+)", album.strip())
+    for col in cols:
+        kind = col.get("kind")
+        if season and kind == "club_season" and col.get("number") == int(season.group(1)):
+            return col
+        if numbered and kind == "album" and col.get("number") == int(numbered.group(1)):
+            return col
+    return next((c for c in cols if c.get("kind") != "club_season" and c.get("title")
+                 and norm(c["title"]) in name), None)
+
+
+KINDS = {"album": "album", "club_season": "season", "audiobook": "audiobook", "series": "series",
+         "special": "collection"}
+
+
+def kind_from_name(album):
+    """For a file the catalog cannot place: what its album tag says it is."""
+    if re.match(r"(?i)(album\s+\d+\s*[:\-]|#\s*\d+)", album):
+        return "album"
+    if re.fullmatch(r"(?i)(club\s+)?season\s+\d+", album):
+        return "season"
+    if re.search(r"(?i)\b(saga|series)\b", album):
+        return "series"
+    return "other"                                          # a playlist, or a folder of your own
+
+
+COVER_PICKS = {"theleonardmeltsnersaga": (596, "")}
 
 
 def audio_files(base):
@@ -240,26 +332,37 @@ def scan(folder, catalog, cache=None, progress=None):
         fresh[rel] = [stat.st_size, stat.st_mtime_ns, title, album, track, length]
         rec = catalog.match(path.stem, title, album)
         number = rec.get("number") if rec else None
+        tagged = bool(album) and norm(album) not in ("adventuresinodyssey", "aio", "unknownalbum")
         parent = path.parent.name if path.parent != base else ""
         first = (rec or {}).get("collection") or {}
         album = album or parent or first.get("title") or "Other"
-        # "season"/"album" only when the file sits in that group, not in a series or playlist
+        if first.get("kind") == "audiobook":
+            album = "Audiobooks"
+        # the kind of group the file sits in, told by its album tag
         col = collection_for(rec, album) if rec else None
-        kind = {"club_season": "season", "album": "album"}.get((col or {}).get("kind"), "other")
+        if rec and not col and not tagged and first:        # no useful tag: the episode's own album
+            col = first
+        if not col:
+            col = catalog.group_named(album)
+        if col:
+            album = shelf_name(col)
+        kind = KINDS.get((col or {}).get("kind")) or kind_from_name(album)
         # the episode's own picture, which may be a custom one
         art = (rec or {}).get("cover_medium") or (rec or {}).get("cover") or ""
         n = len(items)
         items.append({
             "n": n, "key": (rec or {}).get("id") or rel, "file": rel,
-            "title": title or (rec or {}).get("title") or path.stem,
+            # the catalog's spelling when the episode is known, so differently tagged files look alike
+            "title": (rec or {}).get("title") or strip_number(title) or path.stem,
+            "id": (rec or {}).get("id") or "",
             "number": number, "suffix": (rec or {}).get("suffix") or "",
-            "album": album, "kind": kind, "track": track or (col or {}).get("track") or 0,
-            "order": col.get("number") if kind != "other" else None,
+            "album": album, "kind": kind, "track": (col or {}).get("track") or track or 0,
+            "order": col.get("number") if col and kind in ("album", "season") else None,
             "length": length, "art": art,
             # files with the same picture share it, so the page only has to load it once
             "cover": covers.setdefault((album, art), n) if rec else n})
         paths.append(path)
-        if col:
+        if col and kind != "audiobook":                     # every book keeps its own cover
             groups.setdefault(album, col)
     # each album's own picture: taken from a file that carries it, else from its web address
     boxes = {}
@@ -283,6 +386,13 @@ def scan(folder, catalog, cache=None, progress=None):
             item["plain"], item["art"] = [have, url], url
             if have is not None:
                 item["cover"] = have
+    for name, wanted in COVER_PICKS.items():            # lists whose picture is a particular episode's
+        for album in {i["album"] for i in items if norm(i["album"]) == name}:
+            pick = next((i for i in items if i["album"] == album and (i["number"], i["suffix"]) == wanted), None)
+            if pick:
+                for i in items:
+                    if i["album"] == album:
+                        i["box"] = [pick["n"], pick["art"]]
     cache.clear()
     cache.update(fresh)
     return items, paths
@@ -374,6 +484,33 @@ class Player:
                 self.user.setdefault("progress", {}).update(body["heard"])
             write_json(DATA / "library.json", self.user)
         return {}
+
+    def about(self, body):
+        """An episode's description, asked of the Club once (no sign-in) and then kept."""
+        wanted = str(body.get("id", ""))
+        rec = next((r for r in self.catalog.records if r.get("id") == wanted), None)
+        if not rec or not re.fullmatch(r"[A-Za-z0-9]{15,18}", wanted):
+            return {"error": "Only episodes listed in the catalog have a description."}
+        with self.lock:
+            saved = read_json(DATA / "about.json", {})
+        if saved.get(wanted):
+            return {"text": saved[wanted]}
+        request = urllib.request.Request(f"{API_BASE}/content/{wanted}?tag=true&player=true", headers={
+            "X-Experience-Name": "Adventures In Odyssey", "User-Agent": BROWSER})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as answer:
+                data = json.loads(answer.read(2_000_000))
+            text = data.get("description") or ""
+        except (OSError, ValueError, AttributeError):
+            return {"error": "The description could not be fetched. Check your internet connection."}
+        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(text)))).strip()
+        if not text:
+            return {"error": "The Club has no description for this episode."}
+        with self.lock:
+            saved = read_json(DATA / "about.json", {})
+            saved[wanted] = text
+            write_json(DATA / "about.json", saved)
+        return {"text": text}
 
     def pick(self, body):
         """A native Browse dialog (window version only)."""
@@ -498,7 +635,7 @@ def make_server(player, token):
             route = self.route()
             if route is None:
                 return
-            actions = {"setup": player.setup, "save": player.save, "pick": player.pick,
+            actions = {"about": player.about, "setup": player.setup, "save": player.save, "pick": player.pick,
                        "import": player.import_playlist, "export": player.export_playlist,
                        "rescan": lambda b: (player.rescan(), player.state())[1]}
             try:
@@ -543,7 +680,8 @@ def main():
         return 0
     threading.Thread(target=server.serve_forever, daemon=True).start()
     player.window = webview.create_window("AIO Player", address, width=1200, height=820, min_size=(560, 560),
-                                          background_color="#131519")
+                                          background_color="#131519",
+                                          text_select=True)
     webview.start()
     return 0
 

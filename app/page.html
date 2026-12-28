@@ -2,13 +2,8 @@
 <style>
 :root{--bg:#f6f4f0;--side:#eeebe4;--panel:#fff;--hover:#ece8e0;--line:#ded9cf;--text:#1e2026;--mute:#666a73;--accent:#955700;--on:#fff;--soft:#f6e8d0;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#131519;--side:#0f1114;--panel:#1b1e24;--hover:#242831;--line:#2c3039;--text:#eceae6;--mute:#9ba0aa;--accent:#f0ab4c;--on:#1e1405;--soft:#322817;color-scheme:dark}}
-:root[data-theme=light],.swatches [data-theme=light]{--bg:#f6f4f0;--side:#eeebe4;--panel:#fff;--hover:#ece8e0;--line:#ded9cf;--text:#1e2026;--mute:#666a73;--accent:#955700;--on:#fff;--soft:#f6e8d0;color-scheme:light}
-:root[data-theme=dark],.swatches [data-theme=dark]{--bg:#131519;--side:#0f1114;--panel:#1b1e24;--hover:#242831;--line:#2c3039;--text:#eceae6;--mute:#9ba0aa;--accent:#f0ab4c;--on:#1e1405;--soft:#322817;color-scheme:dark}
-:root[data-theme=orange],.swatches [data-theme=orange]{--bg:#1c120c;--side:#150d08;--panel:#281a11;--hover:#362317;--line:#46301f;--text:#fbeee4;--mute:#bfa595;--accent:#ff8a3d;--on:#231003;--soft:#47250f;color-scheme:dark}
-:root[data-theme=green],.swatches [data-theme=green]{--bg:#0e1713;--side:#0a110e;--panel:#14211b;--hover:#1b2d25;--line:#263c31;--text:#e7f2ec;--mute:#93ad9f;--accent:#5fd394;--on:#04200f;--soft:#163a29;color-scheme:dark}
-:root[data-theme=blue],.swatches [data-theme=blue]{--bg:#0d1420;--side:#090f18;--panel:#131d2e;--hover:#1a2940;--line:#26374f;--text:#e8eef8;--mute:#95a5bd;--accent:#6fb1ff;--on:#04162c;--soft:#17314f;color-scheme:dark}
-:root[data-theme=purple],.swatches [data-theme=purple]{--bg:#161121;--side:#100c19;--panel:#1f1830;--hover:#2a2140;--line:#392e52;--text:#efeaf8;--mute:#a89cc0;--accent:#bd97ff;--on:#1b0b38;--soft:#332354;color-scheme:dark}
-:root[data-theme=red],.swatches [data-theme=red]{--bg:#1a0f11;--side:#130a0c;--panel:#261619;--hover:#341e22;--line:#462a2f;--text:#f9eaeb;--mute:#c09ca0;--accent:#ff6b72;--on:#2a0407;--soft:#471b20;color-scheme:dark}
+:root[data-theme=light]{--bg:#f6f4f0;--side:#eeebe4;--panel:#fff;--hover:#ece8e0;--line:#ded9cf;--text:#1e2026;--mute:#666a73;--accent:#955700;--on:#fff;--soft:#f6e8d0;color-scheme:light}
+:root[data-theme=dark]{--bg:#131519;--side:#0f1114;--panel:#1b1e24;--hover:#242831;--line:#2c3039;--text:#eceae6;--mute:#9ba0aa;--accent:#f0ab4c;--on:#1e1405;--soft:#322817;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
@@ -43,8 +38,16 @@ h1{margin:0 0 4px;font-size:26px;line-height:1.2;overflow-wrap:anywhere}h2{margi
 h2 small{font-weight:400;color:var(--mute);font-size:13px;margin-left:8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}.chips .btn{padding:5px 14px}
 
-.art{aspect-ratio:10/9;display:flex;align-items:center;justify-content:center;color:var(--mute);min-width:0}
-.art img{width:100%;height:100%;object-fit:contain;display:block}
+.art{aspect-ratio:10/9;display:flex;align-items:center;justify-content:center;color:var(--mute);min-width:0;position:relative;overflow:hidden;background:var(--panel);border-radius:6px}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#bigart .art{background:none}
+button{user-select:text;-webkit-user-select:text}
+.row .name b,.row .name .mute,.card b,.card .mute{width:fit-content;max-width:100%}
+.row.dragging{opacity:.4}.row.drop-before{box-shadow:inset 0 3px 0 var(--accent)}.row.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
+.row.moved{animation:moved 1.6s ease-out}@keyframes moved{0%,40%{background:var(--soft);outline:2px solid var(--accent)}100%{outline:2px solid transparent}}
+.num{width:26px;flex:none;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.about{margin:8px auto 0;max-height:22vh;overflow:auto;text-align:left;color:var(--mute);white-space:pre-wrap}
+.modes{display:flex;gap:8px;flex-wrap:wrap}.hexrow{display:flex;gap:10px;align-items:center;margin-top:14px}.hexrow input[type=color]{width:46px;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:3px;cursor:pointer}.hexrow input[type=text]{width:120px}
 .art svg{width:34%;height:34%;opacity:.6}.art.none{background:var(--hover)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:22px 16px}
 .card{display:flex;flex-direction:column;gap:3px;text-align:left;min-width:0;border-radius:10px;padding:8px;margin:-8px}
@@ -119,6 +122,7 @@ dialog .foot{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 #toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:12px;display:flex;gap:14px;align-items:center;background:var(--text);color:var(--bg);padding:9px 16px;border-radius:10px;max-width:calc(100vw - 32px);width:max-content;overflow-wrap:anywhere;box-shadow:0 8px 24px #0005}
 #toast button{font-weight:700;text-decoration:underline;color:inherit}
 
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chip{padding:5px 13px;border:1px solid var(--mute);border-radius:99px;font-size:13px}.chip.on{background:var(--text);border-color:var(--text);color:var(--bg,#131519)}
 .title-row{display:flex;align-items:baseline;gap:14px}.link{color:var(--mute);font-size:13px;text-decoration:underline}.link:hover{color:var(--text)}
 .resume .item{display:flex;align-items:stretch;min-width:0;gap:2px}.resume .item>button:first-child{flex:1}.resume .item>.ic{align-self:center;width:30px;height:30px;background:none;border:0;padding:0;color:var(--mute)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.tile b{display:block;font-size:24px;color:var(--accent)}
@@ -131,10 +135,7 @@ dialog .foot{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 
 #fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 #stage{position:relative;isolation:isolate}#stage>*:not(#fx){position:relative;z-index:1}#stage>#fx{position:absolute;max-width:none}
-#fx img{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(60px) saturate(1.5);opacity:.4;animation:drift 24s ease-in-out infinite alternate}
-#player:not(.playing) #fx *{animation-play-state:paused}
-@keyframes drift{to{transform:scale(1.12) rotate(4deg)}}
-@media(prefers-reduced-motion:reduce){#fx *{animation:none!important}}
+#fx img{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(60px) saturate(1.5);opacity:.4;}
 
 #player.slim{grid-template-columns:minmax(0,1fr) 96px}
 #player.slim #queue .tools{justify-content:center;padding:12px 6px}#player.slim #queue .tools>:not(#slim){display:none}
@@ -174,7 +175,7 @@ dialog .foot{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
   <div id="ptitle"></div>
   <div class="seek"><span class="at">0:00</span><input type="range" class="pos" min="0" max="1000" value="0" aria-label="Position"><span class="len">0:00</span></div>
   <div class="transport" data-transport></div>
-  <div class="extras"><button class="ic heart" data-act="fav"></button><span id="pstars"></span><select class="rate" aria-label="Speed"></select><button class="ic" data-act="mute"></button><input type="range" class="vol" min="0" max="100" aria-label="Volume"><select id="effect" aria-label="Background effect" title="Background effect"></select></div>
+  <div class="extras"><button class="ic heart" data-act="fav"></button><span id="pstars"></span><select class="rate" aria-label="Speed"></select><button class="ic" data-act="mute"></button><input type="range" class="vol" min="0" max="100" aria-label="Volume"><label class="switch" title="A soft blur of the cover's colors behind the player">Cover glow <input type="checkbox" id="effect"></label></div>
  </section>
  <aside id="queue">
   <div class="tools"><button class="ic" id="slim"></button><h2>Up Next</h2><label class="switch" title="Start the next episode by itself">Autoplay <input type="checkbox" id="autoplay"></label><button class="ic" id="qmenu" title="Up Next options" aria-label="Up Next options"></button></div>
@@ -203,8 +204,8 @@ const P={chart:'<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',palette:'<circle c
  note:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',stop:'<path d="M6 6h12v12H6z"/>',radio:'<path d="M4 9h16v11H4zM6 9l11-6"/><circle cx="9" cy="14.500" r="2.500"/><path d="M14 13h4M14 16h4"/>'};
 function icon(name){const t=document.createElement("template");t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"${/^(play|pause|prev|next|stop)$/.test(name)?' class="solid"':""}>${P[name]}</svg>`;return t.content.firstChild}
 function setIcon(b,name){if(b.dataset.icon!==name){b.dataset.icon=name;b.replaceChildren(icon(name))}}
-const ib=(name,title,fn,cls)=>el("button",{className:"ic"+(cls?" "+cls:""),title,"aria-label":title,onclick:fn},icon(name));
-const tb=(name,text,fn,cls)=>el("button",{className:"btn"+(cls?" "+cls:""),onclick:fn},name&&icon(name),text);
+const ib=(name,title,fn,cls)=>el("button",{type:"button",className:"ic"+(cls?" "+cls:""),title,"aria-label":title,onclick:fn},icon(name));
+const tb=(name,text,fn,cls)=>el("button",{type:"button",className:"btn"+(cls?" "+cls:""),onclick:fn},name&&icon(name),text);
 const time=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
 const long=s=>{const m=Math.round(s/60);return m<60?`${m} min`:`${Math.floor(m/60)} hr ${m%60} min`};
 const label=i=>(i.number!=null?`#${i.number}${i.suffix} `:"")+i.title;
@@ -222,12 +223,12 @@ const save=(...keys)=>send(Object.fromEntries(keys.map(k=>[k,user[k]])));
 function toast(text,action,fn){const t=$("toast");t.replaceChildren(el("span",null,text),...(action?[el("button",{textContent:action,onclick:()=>{t.classList.add("hide");fn()}})]:[]));t.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hide"),action?8000:4000)}
 
 /* ---------- dialogs and menus ---------- */
-function dialog({title,text,input,value,ok="OK",danger,choices}){return new Promise(done=>{
+function dialog({title,text,input,value,ok="OK",danger,choices,plainClose}){return new Promise(done=>{
  const field=input?el("input",{type:"text",value:value||"",placeholder:input,"aria-label":input}):null;let answer=null;
  const d=el("dialog",null,el("form",{method:"dialog",onsubmit:e=>{if(e.submitter?.value==="ok"){const v=field?field.value.trim():true;if(!v){e.preventDefault();field.focus();return}answer=v}}},
   el("h2",null,title),text&&el("p",null,text),
   choices?.length?el("div",{className:"choices"},...choices.map((c,n)=>el("button",{type:"button",onclick:()=>{answer=n;d.close()}},el("span",null,c[0]),el("span",{className:"mute"},c[1])))):null,
-  field,el("div",{className:"foot"},el("button",{className:"btn "+(danger?"danger":"main"),value:"ok",textContent:ok}),el("button",{className:"btn",type:"button",textContent:"Cancel",onclick:()=>d.close()}))));
+  field,el("div",{className:"foot"},el("button",{className:"btn "+(danger?"danger":"main"),value:"ok",textContent:ok}),!plainClose&&el("button",{className:"btn",type:"button",textContent:"Cancel",onclick:()=>d.close()}))));
  d.onclose=()=>{d.remove();done(answer)};document.body.append(d);d.showModal();if(field){field.focus();field.select()}})}
 
 function closeMenu(){if(menuOff)menuOff()}
@@ -248,8 +249,10 @@ function starsFor(i,after){const box=el("span",{className:"stars"}),mine=user.ra
 
 /* ---------- covers ---------- */
 function art(i,album){const box=el("div",{className:"art"});const none=()=>{box.classList.add("none");box.replaceChildren(icon("note"))};if(!i){none();return box}
- // an episode shows its own picture; an album shows the album's cover
- const own=[`cover/${i.cover}?v=${S.scans}`,`cover/${i.n}?v=${S.scans}`,i.art],pick=album&&i.box?i.box:i.plain,whole=pick?[pick[0]!=null&&`cover/${pick[0]}?v=${S.scans}`,pick[1]]:[];
+ // an episode shows its own picture; an album shows the album's cover, or the one chosen for it
+ const chosen=album&&(user.options.covers||{})[i.album];
+ if(chosen){const c=(groups().get(i.album)||[]).find(x=>x.key===chosen);if(c){i=c;album=false}}
+ const own=[i.art,`cover/${i.cover}?v=${S.scans}`,`cover/${i.n}?v=${S.scans}`],pick=album&&i.box?i.box:i.plain,whole=pick?[pick[1],pick[0]!=null&&`cover/${pick[0]}?v=${S.scans}`]:[];
  const tries=[...new Set([...whole,...own].filter(Boolean))];
  const img=el("img",{alt:"",loading:"lazy",decoding:"async",draggable:false});img.onerror=()=>{if(tries.length)img.src=tries.shift();else none()};img.src=tries.shift();box.append(img);return box}
 
@@ -262,8 +265,9 @@ function scanScreen(s){if(!$("scan")){closePlayer();$("top").classList.add("hide
 function load(state){S=state;user=state.user;groupCache=null;
  for(const[k,d]of Object.entries({progress:{},favorites:[],ratings:{},playlists:[],queue:[],options:{},stats:{}}))user[k]??=d;
  for(const k of["days","episodes","log","finished"])user.stats[k]??={};
- byKey={};for(const i of S.items)if(!byKey[i.key]||byKey[i.key].kind==="other")byKey[i.key]=i;
- user.options={autoplay:true,continuous:true,removeDone:false,volume:100,rate:1,theme:"auto",effect:"off",slim:false,...user.options};if(user.options.effect!=="glow")user.options.effect="off";applyLook();
+ byKey={};for(const i of S.items)if(!byKey[i.key]||!["album","season","audiobook"].includes(byKey[i.key].kind))byKey[i.key]=i;
+ user.options={autoplay:true,continuous:true,removeDone:false,volume:100,rate:1,effect:"off",slim:false,...user.options};
+ {const o=user.options,old=o.theme;delete o.theme;o.mode??=old==="light"?"light":old&&old!=="auto"?"dark":"system";o.color??=COLORS.some(c=>c[0]===old)?old:"default";o.hex??="#3d8ef0"}if(user.options.effect!=="glow")user.options.effect="off";applyLook();
  if(S.items.length)user.queue=user.queue.filter(k=>byKey[k]);            // an unplugged drive must not empty the queue
  $("autoplay").checked=user.options.autoplay;$$(".rate").forEach(s=>s.value=user.options.rate);setVolume(user.options.volume);
  $$("nav button").forEach(b=>b.disabled=false);show(S.items.length?["library"]:["setup"]);
@@ -272,6 +276,12 @@ function load(state){S=state;user=state.user;groupCache=null;
 function unload(){remember();audio.pause();current=null;ready=false;audio.removeAttribute("src");audio.load();history_=[];document.body.classList.remove("playing");closePlayer()}
 
 /* ---------- library ---------- */
+const SHELVES=[["album","Albums","Album"],["season","Club Seasons","Club Season"],["audiobook","Audiobooks","Audiobooks"],["series","Series & Story Arcs","Series"],["collection","Collections","Collection"],["other","Playlists and other folders","Folder"]];
+// a series, collection or folder name alone does not say what it is, so it is spelled out
+const where=i=>i.kind==="series"?"Series: "+i.album:i.kind==="collection"?"Collection: "+i.album:i.album;
+function bookCard(i,list){const p=user.progress[i.key]||{},left=p.at>10&&!p.done&&i.length;
+ const sub=[i.track&&!/\[BONUS\]/i.test(i.title)?"Book "+i.track:"Bonus",p.done?"✓ Listened":left?long(Math.max(60,i.length-p.at))+" left":i.length?long(i.length):""].filter(Boolean).join("  ·  ");
+ return card(i.title,sub,i,()=>current&&current.key===i.key?toggle():playList(list,i),left?p.at/i.length:0)}
 function groups(){if(groupCache)return groupCache;const g=new Map();for(const i of S.items){if(!g.has(i.album))g.set(i.album,[]);g.get(i.album).push(i)}
  for(const[name,l]of g){l.sort((a,b)=>(a.track||999)-(b.track||999)||(a.number??99999)-(b.number??99999)||a.file.localeCompare(b.file));
   const seen=new Set();g.set(name,l.filter(i=>{const id=i.key+"|"+i.title+"|"+i.length;return !seen.has(id)&&seen.add(id)}))}   // the same file kept twice
@@ -287,9 +297,10 @@ function progressBar(i){const p=user.progress[i.key];return p&&p.at>10&&i.length
 
 function row(i,list,opt={}){const p=user.progress[i.key]||{},fav=user.favorites.includes(i.key),mine=user.ratings[i.key];
  const go=()=>current&&current.key===i.key?toggle():playList(list,i);
- const info=[i.album,i.length?time(i.length):"",p.done?"✓ Listened":"",mine?"★".repeat(mine):""].filter(Boolean).join("  ·  ");
+ const info=[where(i),i.length?time(i.length):"",p.done?"✓ Listened":"",mine?"★".repeat(mine):""].filter(Boolean).join("  ·  ");
  const r=el("div",{className:"row"+(current&&current.key===i.key?" now":""),"data-key":i.key},
   opt.drag&&el("span",{className:"grip",title:"Drag to reorder"},icon("grip")),
+  opt.num&&el("span",{className:"num"},String(opt.num)),
   el("button",{className:"thumb",tabIndex:-1,"aria-hidden":"true",onclick:go},art(i),el("span",{className:"over"},icon("play"))),
   el("button",{className:"name",title:label(i),"data-f":"play:"+i.key,onclick:go},el("b",null,label(i)),el("span",{className:"mute"},info),progressBar(i)),
   el("span",{className:"acts"},
@@ -299,9 +310,14 @@ function row(i,list,opt={}){const p=user.progress[i.key]||{},fav=user.favorites.
  r.querySelector(".acts").childNodes.forEach((b,x)=>b.setAttribute("data-f",x+":"+i.key));return r}
 
 function rowMenu(anchor,i,extra=[]){const p=user.progress[i.key]||{},fav=user.favorites.includes(i.key);
- menu(anchor,[["next","Play next",()=>playNext(i)],["queue","Add to Up Next",()=>addQueue([i])],["plus","Add to a playlist…",()=>addToPlaylist([i.key])],
+ menu(anchor,[["next","Play next",()=>playNext(i)],["note","About this episode",()=>aboutDialog(i)],["queue","Add to Up Next",()=>addQueue([i])],["plus","Add to a playlist…",()=>addToPlaylist([i.key])],
   ["heart",fav?"Remove from favorites":"Add to favorites",()=>favorite(i)],
   ["check",p.done?"Mark as not listened":"Mark as listened",()=>{const q=user.progress[i.key]??={};q.done=!p.done;q.at=0;q.when=Date.now();send({heard:{[i.key]:q}});refresh()}],...extra],i)}
+
+const aboutText={};
+async function about(i){if(!i.id)return{error:"Only episodes listed in the catalog have a description."};
+ if(aboutText[i.id])return{text:aboutText[i.id]};const r=await api("about",{id:i.id}).catch(()=>({error:"Could not ask for it."}));if(r.text)aboutText[i.id]=r.text;return r}
+async function aboutDialog(i){const r=await about(i);dialog({title:label(i),text:r.text||r.error,ok:"Close",plainClose:true})}
 
 function favorite(i){const f=user.favorites;user.favorites=f.includes(i.key)?f.filter(k=>k!==i.key):[...f,i.key];save("favorites");refresh()}
 
@@ -318,14 +334,17 @@ async function importList(){let path=S.dialogs?(await api("pick",{kind:"aiopl"})
 
 /* ---------- views ---------- */
 const NAV=[["library","Library"],["playlists","Playlists"],["favorites","Favorites"],["recent","Listening"],["stats","Stats"],["looks","Themes"],["setup","Folders"]];
-function show(v){view=v;limits={};$("search").value="";closeMenu();render();$("main").scrollTop=0}
+const spots={};                                     // how far down each page was
+function show(v,back){const m=$("main"),from=view[0];if(!$("search").value)spots[view.join("/")]=m.scrollTop;
+ view=v;limits={};$("search").value="";closeMenu();render();
+ m.scrollTop=back||(v[0]==="library"&&from==="album")||(v[0]==="playlists"&&from==="playlist")?spots[v.join("/")]||0:0}
 function empty(ic,title,text,...buttons){return el("div",{className:"empty"},icon(ic),el("b",null,title),el("div",null,text),...buttons)}
 const inProgress=()=>Object.entries(user.progress).filter(([k,p])=>byKey[k]&&p.at>10&&!p.done&&!p.hidden).sort((a,b)=>b[1].when-a[1].when).map(([k])=>byKey[k]);
 function card(title,sub,first,fn,ratio,album){return el("button",{className:"card",title,"data-f":"card:"+title,onclick:fn},art(first,album),el("b",null,title),el("span",{className:"mute"},sub),ratio>0&&el("div",{className:"bar"},el("i",{style:`width:${100*ratio}%`})))}
 function header(title,first,list,album,...more){const secs=list.reduce((a,i)=>a+(i.length||0),0);
  return el("div",{className:"head"},art(first,album),el("div",null,el("h1",null,title),el("div",{className:"mute"},count(list.length)+(secs?"  ·  "+long(secs):"")),
   el("div",{className:"btns"},list.length>0&&tb("play","Play all",()=>playList(list,list[0]),"main"),list.length>0&&tb("queue","Add to Up Next",()=>addQueue(list)),list.length>0&&tb("plus","Add to playlist",()=>addToPlaylist(list.map(i=>i.key))),...more)))}
-const backTo=(text,v)=>el("button",{className:"back",onclick:()=>show([v])},icon("left"),text);
+const backTo=(text,v)=>el("button",{className:"back",onclick:()=>show([v],true)},icon("left"),text);
 const listPage=(id,title,list,none)=>[el("h1",null,title),list.length?el("div",null,el("div",{className:"head"},el("div",null,el("div",{className:"mute"},count(list.length)),el("div",{className:"btns"},tb("play","Play all",()=>playList(list,list[0]),"main"),tb("queue","Add to Up Next",()=>addQueue(list))))),lazyList(id,list,i=>row(i,list))):none];
 
 function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("search").value),focus=document.activeElement?.getAttribute("data-f");
@@ -337,13 +356,18 @@ function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("
  else if(name==="setup")out=[setupView()];
  else if(name==="library"){const g=groups(),going=inProgress().slice(0,4),sections=[];
   if(going.length)out.push(el("div",{className:"title-row"},el("h2",null,"Continue listening"),el("button",{className:"link",textContent:"Clear",onclick:()=>forget(inProgress())})),el("div",{className:"resume"},...going.map(i=>el("div",{className:"item"},el("button",{"data-f":"resume:"+i.key,onclick:()=>current&&current.key===i.key?toggle():playList(groups().get(i.album)||[i],(groups().get(i.album)||[i]).find(x=>x.key===i.key)||i)},art(i),el("span",null,el("b",null,label(i)),el("span",{className:"mute"},i.length?`${long(Math.max(60,i.length-user.progress[i.key].at))} left`:i.album),progressBar(i))),ib("x","Remove from Continue listening",()=>forget([i]))))));
-  for(const[kind,title]of[["album","Albums"],["season","Club Seasons"],["other","Series, collections and more"]]){
+  const present=SHELVES.filter(([k])=>[...g].some(([,l])=>l.some(i=>i.kind===k)));
+  const shelf=present.some(([k])=>k===user.options.shelf)?user.options.shelf:"";
+  const chip=(k,text)=>el("button",{className:"chip"+(shelf===k?" on":""),textContent:text,"aria-pressed":String(shelf===k),"data-f":"shelf:"+k,onclick:()=>{user.options.shelf=k;save("options");render()}});
+  if(present.length>1)out.push(el("div",{className:"chips"},chip("","All"),...present.map(([k,title])=>chip(k,title))));
+  for(const[kind,title]of present){if(shelf&&shelf!==kind)continue;
+   if(kind==="audiobook"){const books=[...g.values()].flat().filter(i=>i.kind===kind).sort((a,b)=>(a.track||999)-(b.track||999));
+    sections.push([title,el("div",{className:"title-row"},el("h2",null,title),el("button",{className:"link",textContent:"Show as a list",onclick:()=>show(["album",books[0].album])})),el("div",{className:"cards"},...books.map(i=>bookCard(i,books)))]);continue}
    const list=[...g].filter(([,l])=>l[0].kind===kind).sort((a,b)=>(a[1][0].order??9999)-(b[1][0].order??9999)||a[0].localeCompare(b[0],undefined,{numeric:true}));
    if(!list.length)continue;const h=el("h2",null,title,el("small",null,String(list.length)));
    sections.push([title,h,el("div",{className:"cards"},...list.map(([n,l])=>{const done=l.filter(i=>user.progress[i.key]?.done).length;return card(n,count(l.length)+(done?`  ·  ${done===l.length?"all":done} listened`:""),l[0],()=>show(["album",n]),done/l.length,true)}))])}
-  if(sections.length>1)out.push(el("div",{className:"chips",style:going.length?"margin-top:24px":""},...sections.map(([t,h])=>tb(null,t,()=>h.scrollIntoView({behavior:"smooth"})))));
   for(const[,h,c]of sections)out.push(h,c)}
- else if(name==="album"){const l=groups().get(arg)||[];out=[backTo("Library","library"),header(arg,l[0],l,true),lazyList("album:"+arg,l,i=>row(i,l))]}
+ else if(name==="album"){const l=groups().get(arg)||[];out=[backTo("Library","library"),el("div",{className:"mute"},(SHELVES.find(x=>x[0]===l[0]?.kind)||[])[2]||""),header(arg,l[0],l,true),lazyList("album:"+arg,l,i=>row(i,l,{extra:[["library","Use as the cover for this list",()=>{(user.options.covers??={})[arg]=i.key;save("options");render();toast("Cover changed","Undo",()=>{delete user.options.covers[arg];save("options");render()})}]]}))]}
  else if(name==="favorites")out=listPage("fav","Favorites",found(user.favorites),empty("heart","No favorites yet","Press the heart on an episode to keep it here."));
  else if(name==="recent"){const going=inProgress();out=listPage("recent","Continue listening",going,empty("clock","Nothing to continue","Episodes you stop partway through show up here."));
   if(going.length)out.splice(1,0,el("p",null,el("button",{className:"link",textContent:"Clear this list",onclick:()=>forget(going)})))}
@@ -359,11 +383,21 @@ function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("
     ["edit","Rename…",async()=>{const n=await dialog({title:"Rename playlist",input:"Name",value:p.name,ok:"Rename"});if(n){p.name=n;changed()}}],
     ["save","Export as .aiopl",async()=>{const r=await api("export",{name:p.name,keys:p.keys}),skipped=p.keys.length-r.count;toast(r.error||`Saved ${count(r.count)} to ${r.path}`+(skipped?` (${skipped} not in the catalog, left out)`:""))}],
     ["trash","Delete playlist…",async()=>{if(await dialog({title:`Delete "${p.name}"?`,text:"Your audio files stay where they are.",ok:"Delete",danger:true})){user.playlists.splice(arg,1);save("playlists");show(["playlists"])}}]])))];
-  out.push(l.length?lazyList("playlist:"+arg,l,(i,n)=>{const r=row(i,l,{drag:true,extra:[["up","Move up",()=>move(n,n-1),{off:!n}],["dn","Move down",()=>move(n,n+1),{off:n===l.length-1}],["x","Remove from playlist",()=>{p.keys=p.keys.filter(k=>k!==i.key);changed()}]]});draggable(r,n,move);return r}):empty("playlists","This playlist is empty",'Use the "…" button on any episode and choose "Add to a playlist".',tb("library","Go to the library",()=>show(["library"]),"main")))}
+  out.push(l.length?lazyList("playlist:"+arg,l,(i,n)=>{const r=row(i,l,{drag:true,num:n+1,extra:[["up","Move up",()=>move(n,n-1),{off:!n}],["dn","Move down",()=>move(n,n+1),{off:n===l.length-1}],["x","Remove from playlist",()=>{p.keys=p.keys.filter(k=>k!==i.key);changed()}]]});draggable(r,n,move);return r}):empty("playlists","This playlist is empty",'Use the "…" button on any episode and choose "Add to a playlist".',tb("library","Go to the library",()=>show(["library"]),"main")))}
  m.replaceChildren(el("div",{className:"page"},...out));m.scrollTop=keep;
  if(focus)m.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})}
 
-function draggable(r,n,move){r.draggable=true;r.ondragstart=e=>{dragging=n;e.dataTransfer.setData("text","row")};r.ondragend=()=>{dragging=null};r.ondragover=e=>{if(dragging!==null)e.preventDefault()};r.ondrop=e=>{e.preventDefault();const from=dragging;dragging=null;if(from!==null&&from!==n)move(from,n)}}
+function draggable(r,n,move){
+ const clear=()=>r.classList.remove("drop-before","drop-after"),after=e=>{const b=r.getBoundingClientRect();return e.clientY>b.top+b.height/2};
+ r.onpointerdown=e=>{r.draggable=!e.target.closest("b,.mute")};           // text stays selectable
+ r.ondragstart=e=>{dragging=n;e.dataTransfer.setData("text","row");r.classList.add("dragging")};
+ r.ondragend=()=>{dragging=null;r.classList.remove("dragging")};
+ r.ondragover=e=>{if(dragging===null)return;e.preventDefault();clear();if(dragging!==n)r.classList.add(after(e)?"drop-after":"drop-before")};
+ r.ondragleave=clear;
+ r.ondrop=e=>{e.preventDefault();clear();const from=dragging;dragging=null;if(from===null||from===n)return;
+  let to=n+(after(e)?1:0);if(from<to)to--;if(to===from)return;move(from,to);flash(to)};
+ r.draggable=true}
+function flash(n){const rows=[...(isOpen()?$("qlist"):$("main")).querySelectorAll(".row")];const x=rows[n];if(x){x.classList.add("moved");x.scrollIntoView({block:"nearest"})}}
 
 function setupView(){const field=(id,title,hint,kind,value,example)=>{const input=el("input",{id,type:"text",value:value||"",placeholder:example,spellcheck:false});
   return el("div",{className:"step"},el("label",{htmlFor:id},title),el("div",{className:"mute"},hint),el("div",{className:"pick"},input,S.dialogs&&tb("folder","Browse",async()=>{const r=await api("pick",{kind});if(r.path)input.value=r.path})))};
@@ -425,17 +459,40 @@ function statsView(){const st=user.stats,dates=span(),keys=dates.map(dayKey),spe
   most.length>0&&el("h2",null,"Top albums and collections"),most.length>0&&table(Object.entries(albums).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([a,s])=>[a,spent(s)])),
   el("p",null,tb("trash","Reset all stats…",async()=>{if(await dialog({title:"Reset all your stats?",text:"This erases every day, week, month and year. Listened marks and resume positions stay.",ok:"Reset",danger:true})){user.stats={days:{},episodes:{},log:{},finished:{}};back=0;save("stats");render()}}))].filter(Boolean)}
 
-const THEMES=[["auto","Match Windows"],["light","Light"],["dark","Dark"],["orange","Orange"],["green","Green"],["blue","Blue"],["purple","Purple"],["red","Red"]];
-const EFFECTS=[["off","No effect"],["glow","Cover glow"]];
-function applyLook(){const o=user.options,root=document.documentElement;if(o.theme==="auto")delete root.dataset.theme;else root.dataset.theme=o.theme;
- $("effect").value=o.effect;$("player").classList.toggle("slim",!!o.slim);const b=$("slim");delete b.dataset.icon;setIcon(b,o.slim?"left":"right");b.title=o.slim?"Widen Up Next":"Shrink Up Next";b.setAttribute("aria-label",b.title);drawEffect()}
+const COLORS=[["default","Gold","#f0ab4c"],["orange","Orange","#ff7a29"],["green","Green","#35b872"],["blue","Blue","#3d8ef0"],["purple","Purple","#8b5cf6"],["red","Red","#e5484d"]];
+const MODES=[["system","Match system"],["light","Light"],["dark","Dark"]];
+const darkSystem=matchMedia("(prefers-color-scheme: dark)");
+const rgb=h=>[1,3,5].map(x=>parseInt(h.slice(x,x+2),16));
+const mix=(a,b,t)=>{const x=rgb(a),y=rgb(b);return"#"+x.map((v,n)=>Math.round(v+(y[n]-v)*t).toString(16).padStart(2,"0")).join("")};
+const lum=h=>rgb(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,n)=>a+v*[.2126,.7152,.0722][n],0);
+const contrast=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((m,n)=>n-m);return(x+.05)/(y+.05)};
+function palette(color,dark){const m=(base,t)=>mix(base,color,t);
+ const p=dark?{bg:m("#101114",.07),side:m("#0b0c0e",.07),panel:m("#191b20",.09),hover:m("#22252c",.14),line:m("#2b2f37",.18),text:m("#f1f1f1",.06),mute:m("#a2a6ae",.2),soft:m("#15161a",.26)}
+  :{bg:m("#f8f8f7",.05),side:m("#eeeeec",.08),panel:"#ffffff",hover:m("#ebebe9",.11),line:m("#dbdbd8",.15),text:m("#1d1f25",.08),mute:m("#565a63",.1),soft:m("#ffffff",.17)};
+ let accent=color;for(let n=0;n<20&&contrast(accent,p.bg)<4.5;n++)accent=mix(accent,dark?"#ffffff":"#000000",.08);    // readable whatever was picked
+ p.accent=accent;p.on=contrast(accent,"#ffffff")>=contrast(accent,"#111111")?"#ffffff":"#111111";return p}
+const colorOf=o=>o.color==="custom"?o.hex:(COLORS.find(c=>c[0]===o.color)||COLORS[0])[2];
+const isDark=()=>user.options.mode==="dark"||(user.options.mode!=="light"&&darkSystem.matches);
+const VARS=["bg","side","panel","hover","line","text","mute","soft","accent","on"];
+function applyLook(){const o=user.options,root=document.documentElement,dark=isDark();root.dataset.theme=dark?"dark":"light";
+ const p=o.color==="default"?null:palette(colorOf(o),dark);for(const v of VARS)p?root.style.setProperty("--"+v,p[v]):root.style.removeProperty("--"+v);
+ $("effect").checked=o.effect==="glow";$("player").classList.toggle("slim",!!o.slim);const b=$("slim");delete b.dataset.icon;setIcon(b,o.slim?"left":"right");b.title=o.slim?"Widen Up Next":"Shrink Up Next";b.setAttribute("aria-label",b.title);drawEffect()}
+darkSystem.addEventListener("change",()=>{if(S.items&&user.options){applyLook();if(view[0]==="looks")render()}});
 function setLook(key,value){user.options[key]=value;save("options");applyLook()}
 function drawEffect(){const box=$("fx"),kind=user.options.effect;box.replaceChildren();if(!isOpen()||!current)return;
- if(kind==="glow")box.append(el("img",{alt:"",src:`cover/${current.cover}?v=${S.scans}`,onerror:e=>e.target.remove()}));
+ if(kind==="glow")box.append(el("img",{alt:"",src:current.art||`cover/${current.cover}?v=${S.scans}`,onerror:e=>e.target.remove()}));
 }
-function looksView(){return[el("h1",null,"Themes"),el("div",{className:"swatches"},...THEMES.map(([v,t])=>{const b=el("button",{className:user.options.theme===v?"on":"","data-f":"theme:"+v,onclick:()=>{setLook("theme",v);render()}},el("i"),t);if(v!=="auto")b.dataset.theme=v;return b})),
- el("h2",null,"Effects in the big player"),el("div",{className:"setting"},el("label",null,"Background ",el("select",{onchange:e=>setLook("effect",e.target.value)},...EFFECTS.map(([v,t])=>el("option",{value:v,textContent:t,selected:user.options.effect===v}))))),
- el("p",{className:"mute"},"Cover glow puts a soft, slowly moving copy of the cover behind the big player.")]}
+function looksView(){const o=user.options,dark=isDark(),pick=(key,v)=>{setLook(key,v);render()};
+ const swatch=(v,name,color)=>{const b=el("button",{type:"button",className:o.color===v?"on":"","data-f":"color:"+v,"aria-pressed":String(o.color===v),onclick:()=>pick("color",v)},el("i"),name);
+  const base=v==="default"?(dark?{bg:"#131519",panel:"#1b1e24",line:"#2c3039",text:"#eceae6",accent:"#f0ab4c"}:{bg:"#f6f4f0",panel:"#ffffff",line:"#ded9cf",text:"#1e2026",accent:"#955700"}):palette(color,dark);
+  for(const k of VARS)if(base[k])b.style.setProperty("--"+k,base[k]);return b};
+ const setHex=v=>{v=v.trim().replace(/^#?/,"#");if(/^#[0-9a-f]{3}$/i.test(v))v="#"+[...v.slice(1)].map(c=>c+c).join("");if(!/^#[0-9a-f]{6}$/i.test(v)){toast("A hex code looks like #3d8ef0");return}o.hex=v.toLowerCase();o.color="custom";save("options");applyLook();render()};
+ return[el("h1",null,"Themes"),el("h2",null,"Brightness"),el("div",{className:"modes"},...MODES.map(([v,t])=>el("button",{type:"button",className:"btn"+(o.mode===v?" main":""),textContent:t,"data-f":"mode:"+v,onclick:()=>pick("mode",v)}))),
+  el("h2",null,"Color"),el("div",{className:"swatches"},...COLORS.map(([v,t,c])=>swatch(v,t,c)),swatch("custom","Custom",o.hex)),
+  el("div",{className:"hexrow"},el("input",{type:"color",value:o.hex,"aria-label":"Pick a custom color","data-f":"picker",onchange:e=>setHex(e.target.value)}),
+   el("input",{type:"text",value:o.hex,maxLength:7,spellcheck:false,"aria-label":"Hex code","data-f":"hex",onchange:e=>setHex(e.target.value)}),el("span",{className:"mute"},"Pick a color or type a hex code")),
+  el("h2",null,"Expanded player"),el("div",{className:"setting"},el("label",{className:"switch"},"Cover glow ",el("input",{type:"checkbox",checked:o.effect==="glow",onchange:e=>setLook("effect",e.target.checked?"glow":"off")}))),
+  el("p",{className:"mute"},"A soft blur of the cover's colors behind the expanded player.")]}
 
 /* ---------- queue and playback ---------- */
 function queued(){user.options.handBuilt=true;save("queue","options")}
@@ -480,8 +537,11 @@ const toggle=()=>{if(!current)return;if(failed){start(current,true);return}audio
 function refresh(){drawNow();drawQueue();if(view[0]!=="setup")render()}
 function mark(){$$(".row[data-key]").forEach(r=>r.classList.toggle("now",!!current&&r.dataset.key===current.key));drawQueue()}
 function drawNow(){if(!current)return;const i=current,fav=user.favorites.includes(i.key);
- $("mini").replaceChildren(art(i),el("span",null,el("b",null,label(i)),el("span",{className:"mute"},i.album)));
- $("bigart").replaceChildren(art(i));drawEffect();$("ptitle").replaceChildren(el("h1",null,label(i)),el("div",{className:"mute"},i.album));
+ $("mini").replaceChildren(art(i),el("span",null,el("b",null,label(i)),el("span",{className:"mute"},where(i))));
+ $("bigart").replaceChildren(art(i));drawEffect();if($("ptitle").dataset.k!==i.key){$("ptitle").dataset.k=i.key;
+  const text=el("div",{className:"about hide"}),link=el("button",{className:"link",textContent:"About this episode",onclick:async()=>{
+   if(!text.classList.toggle("hide")){text.textContent="Fetching…";const r=await about(i);text.textContent=r.text||r.error}}});
+  $("ptitle").replaceChildren(el("h1",null,label(i)),el("div",{className:"mute"},where(i)),i.id?link:"",text)}
  $("pstars").replaceChildren(starsFor(i));
  $$('[data-act="fav"]').forEach(b=>{b.classList.toggle("on",fav);b.title=fav?"Remove from favorites":"Add to favorites";b.setAttribute("aria-label",b.title)})}
 const isOpen=()=>!$("player").classList.contains("hide");
@@ -493,7 +553,7 @@ function drawQueue(){if(!isOpen())return;const box=$("qlist"),keep=box.scrollTop
  if(!list.length){box.replaceChildren(empty("queue","Up Next is empty",'Add episodes with the "Add to Up Next" button.'));return}
  lazyList("queue",user.queue,(k,n)=>{const i=byKey[k];if(!i)return document.createTextNode("");const go=()=>current&&current.key===k?toggle():start(i,true);
   const r=el("div",{className:"row"+(current&&current.key===k?" now":""),"data-key":k},el("button",{className:"thumb",tabIndex:-1,"aria-hidden":"true",onclick:go},art(i),el("span",{className:"over"},icon("play"))),
-   el("button",{className:"name",title:label(i),onclick:go},el("b",null,label(i)),el("span",{className:"mute"},i.album+(i.length?"  ·  "+time(i.length):""))),
+   el("button",{className:"name",title:label(i),onclick:go},el("b",null,label(i)),el("span",{className:"mute"},where(i)+(i.length?"  ·  "+time(i.length):""))),
    el("span",{className:"acts"},ib("x","Remove from Up Next",()=>dequeue(n)),ib("more","More options",e=>menu(e.currentTarget,[
     ["up","Move up",()=>move(n,n-1),{off:!n}],["dn","Move down",()=>move(n,n+1),{off:n===user.queue.length-1}],["plus","Add to a playlist…",()=>addToPlaylist([k])]]))),
    el("span",{className:"grip",title:"Drag to reorder"},icon("grip")));
@@ -517,7 +577,10 @@ $$("nav").forEach(n=>n.append(el("div",{className:"brand"},icon("radio"),el("spa
 $$("[data-transport]").forEach(box=>box.append(...[["back","Back 30 seconds","jump"],["prev","Previous"],["play","Play","big"],["next","Next"],["fwd","Forward 30 seconds","jump"]].map(([a,t,c])=>{const b=ib(a,t,null,c);b.dataset.act=a;b.dataset.icon=a;return b})));
 $$('[data-act="fav"]').forEach(b=>setIcon(b,"heart"));$$('[data-act="open"]').forEach(b=>setIcon(b,"queue"));
 $("close").append(icon("down"),"Back to library");setIcon($("expand"),"up");
-$("effect").append(...EFFECTS.map(([v,t])=>el("option",{value:v,textContent:t})));$("effect").onchange=e=>setLook("effect",e.target.value);
+$("effect").onchange=e=>setLook("effect",e.target.checked?"glow":"off");
+// dragging across a button to select its text must not also press it
+let downAt=[0,0];addEventListener("pointerdown",e=>downAt=[e.clientX,e.clientY],true);
+addEventListener("click",e=>{if(String(getSelection())&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5&&e.detail){e.preventDefault();e.stopPropagation()}},true);
 $("slim").onclick=()=>setLook("slim",!user.options.slim);setIcon($("qmenu"),"more");
 $$(".rate").forEach(s=>s.append(...[.75,1,1.25,1.5,1.75,2].map(v=>el("option",{value:v,textContent:v+"×"}))));
 let lastVolume=100;
