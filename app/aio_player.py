@@ -29,7 +29,7 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V1.8"
+VERSION = "V1.9"
 API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/130.0.0.0 Safari/537.36")
@@ -356,7 +356,8 @@ def scan(folder, catalog, cache=None, progress=None):
             "title": (rec or {}).get("title") or strip_number(title) or path.stem,
             "id": (rec or {}).get("id") or "",
             "number": number, "suffix": (rec or {}).get("suffix") or "",
-            "album": album, "kind": kind, "track": (col or {}).get("track") or track or 0,
+            "album": album, "kind": kind, # a saga runs in episode-number order, so no track number: the page then sorts by number
+            "track": 0 if kind == "series" else (col or {}).get("track") or track or 0,
             "order": col.get("number") if col and kind in ("album", "season") else None,
             "length": length, "art": art,
             # files with the same picture share it, so the page only has to load it once
