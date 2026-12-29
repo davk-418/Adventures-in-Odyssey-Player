@@ -123,6 +123,8 @@ dialog .foot{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 #toast button{font-weight:700;text-decoration:underline;color:inherit}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chip{padding:5px 13px;border:1px solid var(--mute);border-radius:99px;font-size:13px}.chip.on{background:var(--text);border-color:var(--text);color:var(--bg,#131519)}
+dialog p{white-space:pre-line;max-height:46vh;overflow:auto}
+dialog .foot .link{margin-right:auto}
 .title-row{display:flex;align-items:baseline;gap:14px}.link{color:var(--mute);font-size:13px;text-decoration:underline}.link:hover{color:var(--text)}
 .resume .item{display:flex;align-items:stretch;min-width:0;gap:2px}.resume .item>button:first-child{flex:1}.resume .item>.ic{align-self:center;width:30px;height:30px;background:none;border:0;padding:0;color:var(--mute)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.tile b{display:block;font-size:24px;color:var(--accent)}
@@ -223,12 +225,12 @@ const save=(...keys)=>send(Object.fromEntries(keys.map(k=>[k,user[k]])));
 function toast(text,action,fn){const t=$("toast");t.replaceChildren(el("span",null,text),...(action?[el("button",{textContent:action,onclick:()=>{t.classList.add("hide");fn()}})]:[]));t.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hide"),action?8000:4000)}
 
 /* ---------- dialogs and menus ---------- */
-function dialog({title,text,input,value,ok="OK",danger,choices,plainClose}){return new Promise(done=>{
+function dialog({title,text,input,value,ok="OK",danger,choices,plainClose,extra}){return new Promise(done=>{
  const field=input?el("input",{type:"text",value:value||"",placeholder:input,"aria-label":input}):null;let answer=null;
  const d=el("dialog",null,el("form",{method:"dialog",onsubmit:e=>{if(e.submitter?.value==="ok"){const v=field?field.value.trim():true;if(!v){e.preventDefault();field.focus();return}answer=v}}},
   el("h2",null,title),text&&el("p",null,text),
   choices?.length?el("div",{className:"choices"},...choices.map((c,n)=>el("button",{type:"button",onclick:()=>{answer=n;d.close()}},el("span",null,c[0]),el("span",{className:"mute"},c[1])))):null,
-  field,el("div",{className:"foot"},el("button",{className:"btn "+(danger?"danger":"main"),value:"ok",textContent:ok}),!plainClose&&el("button",{className:"btn",type:"button",textContent:"Cancel",onclick:()=>d.close()}))));
+  field,el("div",{className:"foot"},el("button",{className:"btn "+(danger?"danger":"main"),value:"ok",textContent:ok}),!plainClose&&el("button",{className:"btn",type:"button",textContent:"Cancel",onclick:()=>d.close()}),extra&&el("button",{className:"link",type:"button",textContent:extra[0],onclick:()=>{extra[1]();d.close()}}))));
  d.onclose=()=>{d.remove();done(answer)};document.body.append(d);d.showModal();if(field){field.focus();field.select()}})}
 
 function closeMenu(){if(menuOff)menuOff()}
@@ -330,7 +332,15 @@ async function newPlaylist(){const n=await dialog({title:"New playlist",input:"N
 
 async function importList(){let path=S.dialogs?(await api("pick",{kind:"aiopl"})).path:await dialog({title:"Open a .aiopl playlist",input:"Full path of the file",ok:"Open"});if(!path)return;
  const r=await api("import",{path});if(r.error){toast(r.error);return}user.playlists.push({name:r.name,keys:r.keys});save("playlists");refresh();
- toast(`Added ${count(r.keys.length)}`+(r.missing?`; ${r.missing} are not downloaded`:""))}
+ if(r.missing.length&&!user.options.noPromo)missingDialog(r);else toast(`Added ${count(r.keys.length)}`+(r.missing.length?`; ${r.missing.length} are not downloaded`:""))}
+// episodes a shared playlist has and this library does not: say which, and where they can be had
+async function missingDialog(r){const n=r.missing.length,named=r.missing.filter(m=>m.title),numbers=r.missing.map(m=>m.number).filter(Boolean);
+ const lines=named.slice(0,12).map(m=>(m.number?"#"+m.number+" ":"")+m.title);if(n>lines.length)lines.push(`…and ${n-lines.length} more`);
+ const text=[`Added ${count(r.keys.length)} to "${r.name}". ${n===1?"One episode isn't":n+" episodes aren't"} in your library yet:`,lines.join("\n"),
+  "Want the rest? AIO Downloader opens this same .aiopl file and downloads them for you (Adventures in Odyssey Club membership needed). Then open the playlist file here again.",
+  numbers.length?"Episode numbers: "+numbers.join(", "):""].filter(Boolean).join("\n\n");
+ const never=["Don't show this message again",()=>{user.options.noPromo=true;save("options");toast("You won't see that message again","Undo",()=>{delete user.options.noPromo;save("options")})}];
+ if(await dialog({title:"Complete this playlist",text,ok:"Get AIO Downloader",extra:never})!==null)api("downloader",{})}
 
 /* ---------- views ---------- */
 const NAV=[["library","Library"],["playlists","Playlists"],["favorites","Favorites"],["recent","Listening"],["stats","Stats"],["looks","Themes"],["setup","Folders"]];

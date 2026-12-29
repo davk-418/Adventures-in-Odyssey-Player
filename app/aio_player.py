@@ -29,7 +29,8 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V1.9"
+VERSION = "V2.0"
+DOWNLOADER_PAGE = "https://github.com/davk-418/adventures-in-odyssey-downloader"
 API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/130.0.0.0 Safari/537.36")
@@ -535,7 +536,18 @@ class Player:
             return {"error": "That is not a readable .aiopl playlist."}
         have = {i["key"][:15]: i["key"] for i in self.items}
         keys = [have[i[:15]] for i in ids if i[:15] in have]
-        return {"name": str(group.get("name") or "Imported playlist"), "keys": keys, "missing": len(ids) - len(keys)}
+        known = {r["id"][:15]: r for r in self.catalog.records if r.get("id")}
+        missing = []
+        for i in ids:
+            if i[:15] not in have:
+                rec = known.get(i[:15])
+                number = f"{rec['number']}{rec.get('suffix', '')}" if rec and rec.get("number") is not None else ""
+                missing.append({"number": number, "title": rec["title"] if rec else ""})
+        return {"name": str(group.get("name") or "Imported playlist"), "keys": keys, "missing": missing}
+
+    def get_downloader(self, body):
+        webbrowser.open(DOWNLOADER_PAGE)                    # a fixed address, never one from the page
+        return {}
 
     def export_playlist(self, body):
         name = str(body.get("name") or "Playlist")
@@ -636,7 +648,7 @@ def make_server(player, token):
             route = self.route()
             if route is None:
                 return
-            actions = {"about": player.about, "setup": player.setup, "save": player.save, "pick": player.pick,
+            actions = {"downloader": player.get_downloader, "about": player.about, "setup": player.setup, "save": player.save, "pick": player.pick,
                        "import": player.import_playlist, "export": player.export_playlist,
                        "rescan": lambda b: (player.rescan(), player.state())[1]}
             try:

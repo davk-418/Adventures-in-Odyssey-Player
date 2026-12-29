@@ -15,7 +15,7 @@ This is a fan project. It is not made or endorsed by Focus on the Family.
 
 ## What you need
 
-- Python 3.10 or newer
+- Python 3.10 or newer (on Windows, tick **Add python.exe to PATH** during install)
 - A folder with your downloaded episodes (subfolders are included)
 
 ## Set up and start
@@ -32,20 +32,26 @@ Add new downloads with **Read the folder again** under **Folders**.
 
 ## What it does
 
-- Library sorted into Albums, Club Seasons, Audiobooks, Series & Story Arcs, Collections and other folders, with one tidy name per album however the files are tagged
+- Library sorted into Albums, Club Seasons, Audiobooks, Series & Story Arcs, Collections, and Playlists and other folders, with one tidy name per album however the files are tagged
+- Buttons at the top of the library show one section at a time
+- Sagas and series play in episode order
+- Audiobooks get one card per book, with the time left; **Show as a list** lines them up in order
 - Search by title or number
 - Play, pause, back and forward 30 seconds, previous, next, speed and volume
 - An expanded player with the cover and the Up Next queue (click the cover in the bottom bar)
 - Up Next queue: play next, drag to reorder, autoplay, continuous play, remove completed
 - Playlists you can reorder by dragging, including opening and saving `.aiopl` files
+- If an opened `.aiopl` playlist has episodes you don't have, it lists them and points you to
+  [AIO Downloader](https://github.com/davk-418/adventures-in-odyssey-downloader) (choose **Don't show this message again** to turn this off)
 - Listening stats by day, week, month and year: time listened, episodes finished and most played
 - Light, dark or match-system themes in several colors or your own, and an optional cover glow
-- "About this episode" shows its description
+- **About this episode** shows its description (in the expanded player and each episode's menu)
 - Text can be selected and copied
 - Shrink the Up Next side of the expanded player, and clear "Continue listening"
 - Favorites, your own star ratings, "listened" marks and resume where you stopped
 
-Each episode's **...** button has play next, add to a playlist, rating and mark as listened.
+Each episode's **...** button has play next, About this episode, add to Up Next, add to a playlist,
+favorite, mark as listened and your rating.
 
 | Key | Does |
 |---|---|
@@ -60,8 +66,11 @@ new version keeps them. That folder is `%APPDATA%\AIO Player` on Windows,
 Your files and history are not sent anywhere. When you are online, two things come from the Club:
 cover pictures, and an episode's description when you ask for it (no sign-in is used).
 
-Characters and crew are not shown. Series are recognized once your catalog has been updated with
-AIO Downloader's **Update from the Club**.
+Characters and crew are not shown.
+
+The included episode list has no series list. To sort all your series, and to recognize newer
+episodes, run **Update from the Club** in AIO Downloader. Then, in the player, open **Folders**,
+choose the downloader's `app/catalog.json` under **A different catalog**, and press **Read the folder again**.
 
 ## Linux note
 
