@@ -332,15 +332,17 @@ async function newPlaylist(){const n=await dialog({title:"New playlist",input:"N
 
 async function importList(){let path=S.dialogs?(await api("pick",{kind:"aiopl"})).path:await dialog({title:"Open a .aiopl playlist",input:"Full path of the file",ok:"Open"});if(!path)return;
  const r=await api("import",{path});if(r.error){toast(r.error);return}user.playlists.push({name:r.name,keys:r.keys});save("playlists");refresh();
- if(r.missing.length&&!user.options.noPromo)missingDialog(r);else toast(`Added ${count(r.keys.length)}`+(r.missing.length?`; ${r.missing.length} are not downloaded`:""))}
+ if(r.missing.length&&!user.options.noPromo)missingDialog(r,path);else toast(`Added ${count(r.keys.length)}`+(r.missing.length?`; ${r.missing.length} are not downloaded`:""))}
 // episodes a shared playlist has and this library does not: say which, and where they can be had
-async function missingDialog(r){const n=r.missing.length,named=r.missing.filter(m=>m.title),numbers=r.missing.map(m=>m.number).filter(Boolean);
+async function complete(what){const r=await api("complete",what);toast(r.error||"Opening AIO Downloader…")}
+async function missingDialog(r,path){const n=r.missing.length,named=r.missing.filter(m=>m.title),numbers=r.missing.map(m=>m.number).filter(Boolean);
  const lines=named.slice(0,12).map(m=>(m.number?"#"+m.number+" ":"")+m.title);if(n>lines.length)lines.push(`…and ${n-lines.length} more`);
  const text=[`Added ${count(r.keys.length)} to "${r.name}". ${n===1?"One episode isn't":n+" episodes aren't"} in your library yet:`,lines.join("\n"),
-  "Want the rest? AIO Downloader opens this same .aiopl file and downloads them for you (Adventures in Odyssey Club membership needed). Then open the playlist file here again.",
+  S.downloader?"AIO Downloader can open with these episodes already listed. Sign in there and press Download, then read your folder again and reopen the playlist file.":"Want the rest? AIO Downloader opens this same .aiopl file and downloads them for you (Adventures in Odyssey Club membership needed). Then open the playlist file here again.",
   numbers.length?"Episode numbers: "+numbers.join(", "):""].filter(Boolean).join("\n\n");
  const never=["Don't show this message again",()=>{user.options.noPromo=true;save("options");toast("You won't see that message again","Undo",()=>{delete user.options.noPromo;save("options")})}];
- if(await dialog({title:"Complete this playlist",text,ok:"Get AIO Downloader",extra:never})!==null)api("downloader",{})}
+ if(await dialog({title:"Complete this playlist",text,ok:S.downloader?"Open in AIO Downloader":"Get AIO Downloader",extra:never})===null)return;
+ if(S.downloader)complete({path});else api("downloader",{})}
 
 /* ---------- views ---------- */
 const NAV=[["library","Library"],["playlists","Playlists"],["favorites","Favorites"],["recent","Listening"],["stats","Stats"],["looks","Themes"],["setup","Folders"]];
@@ -377,7 +379,7 @@ function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("
    if(!list.length)continue;const h=el("h2",null,title,el("small",null,String(list.length)));
    sections.push([title,h,el("div",{className:"cards"},...list.map(([n,l])=>{const done=l.filter(i=>user.progress[i.key]?.done).length;return card(n,count(l.length)+(done?`  ·  ${done===l.length?"all":done} listened`:""),l[0],()=>show(["album",n]),done/l.length,true)}))])}
   for(const[,h,c]of sections)out.push(h,c)}
- else if(name==="album"){const l=groups().get(arg)||[];out=[backTo("Library","library"),el("div",{className:"mute"},(SHELVES.find(x=>x[0]===l[0]?.kind)||[])[2]||""),header(arg,l[0],l,true),lazyList("album:"+arg,l,i=>row(i,l,{extra:[["library","Use as the cover for this list",()=>{(user.options.covers??={})[arg]=i.key;save("options");render();toast("Cover changed","Undo",()=>{delete user.options.covers[arg];save("options");render()})}]]}))]}
+ else if(name==="album"){const l=groups().get(arg)||[];out=[backTo("Library","library"),el("div",{className:"mute"},(SHELVES.find(x=>x[0]===l[0]?.kind)||[])[2]||""),header(arg,l[0],l,true,...(S.downloader&&S.gaps[arg]?[tb("plus",S.gaps[arg]===1?"Get the missing episode":`Get the missing ${S.gaps[arg]} episodes`,()=>complete({album:arg}))]:[])),lazyList("album:"+arg,l,i=>row(i,l,{extra:[["library","Use as the cover for this list",()=>{(user.options.covers??={})[arg]=i.key;save("options");render();toast("Cover changed","Undo",()=>{delete user.options.covers[arg];save("options");render()})}]]}))]}
  else if(name==="favorites")out=listPage("fav","Favorites",found(user.favorites),empty("heart","No favorites yet","Press the heart on an episode to keep it here."));
  else if(name==="recent"){const going=inProgress();out=listPage("recent","Continue listening",going,empty("clock","Nothing to continue","Episodes you stop partway through show up here."));
   if(going.length)out.splice(1,0,el("p",null,el("button",{className:"link",textContent:"Clear this list",onclick:()=>forget(going)})))}
@@ -412,13 +414,14 @@ function flash(n){const rows=[...(isOpen()?$("qlist"):$("main")).querySelectorAl
 function setupView(){const field=(id,title,hint,kind,value,example)=>{const input=el("input",{id,type:"text",value:value||"",placeholder:example,spellcheck:false});
   return el("div",{className:"step"},el("label",{htmlFor:id},title),el("div",{className:"mute"},hint),el("div",{className:"pick"},input,S.dialogs&&tb("folder","Browse",async()=>{const r=await api("pick",{kind});if(r.path)input.value=r.path})))};
  const loaded=S.items.length,note=el("div",{className:"mute",role:"status"},loaded?`${loaded} files loaded · catalog lists ${S.catalog_count} · AIO Player ${S.version}`:`AIO Player ${S.version}`);
- const read=async e=>{e.preventDefault();const r=await api("setup",{folder:$("folder").value,catalog:$("catalog").value});if(r.error){note.textContent=r.error;note.className="warn";return}
+ const read=async e=>{e.preventDefault();const r=await api("setup",{folder:$("folder").value,catalog:$("catalog").value,downloader:$("downloader").value});if(r.error){note.textContent=r.error;note.className="warn";return}
   unload();load(await wait(r));toast(S.items.length?`${count(S.items.length)} loaded`:"No audio files were found in that folder.")};
  return el("form",{className:"setup",onsubmit:read},el("h1",null,loaded?"Your folders":"Welcome to AIO Player"),
   el("div",{className:"mute"},loaded?"Downloaded something new? Press the button below to pick it up.":"Choose your episode folder and your episodes appear. Nothing is downloaded or sent anywhere."),
   S.problem&&el("div",{className:"warn"},S.problem),
   field("folder","1. Your episode folder","Where AIO Downloader saved them. Subfolders are included.","folder",S.settings.folder,"Folder with your episodes"),
   field("catalog","2. A different catalog (optional)","One is already included. Only choose a file to use a different catalog.json.","catalog",S.settings.catalog,"Leave empty to use the included one"),
+  field("downloader","3. AIO Downloader folder (optional)","Lets you send missing episodes to AIO Downloader.","folder",S.settings.downloader||"","Folder that holds AIO Downloader"),
   el("div",{className:"go"},el("button",{className:"btn main",textContent:loaded?"Read the folder again":"Read the folder"}),note))}
 
 /* ---------- continue listening, stats, themes ---------- */

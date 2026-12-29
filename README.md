@@ -7,11 +7,17 @@ This is a fan project. It is not made or endorsed by Focus on the Family.
 
 ## Screenshots
 
+![The library](screenshots/library.jpg)
+
 ![An album page](screenshots/album.jpg)
+
+![Audiobooks](screenshots/audiobooks.jpg)
 
 ![The expanded player with Up Next](screenshots/player.jpg)
 
-![The expanded player with cover glow](screenshots/cover-glow.jpg)
+![Themes](screenshots/themes.jpg)
+
+![Listening stats (sample numbers)](screenshots/stats.jpg)
 
 ## What you need
 
@@ -43,6 +49,8 @@ Add new downloads with **Read the folder again** under **Folders**.
 - Playlists you can reorder by dragging, including opening and saving `.aiopl` files
 - If an opened `.aiopl` playlist has episodes you don't have, it lists them and points you to
   [AIO Downloader](https://github.com/davk-418/adventures-in-odyssey-downloader) (choose **Don't show this message again** to turn this off)
+- With the AIO Downloader folder set (**Folders**, box 3), missing episodes open straight in the downloader:
+  from a playlist, or from **Get the missing episodes** on an album, season or series page (needs downloader 9.7 or newer)
 - Listening stats by day, week, month and year: time listened, episodes finished and most played
 - Light, dark or match-system themes in several colors or your own, and an optional cover glow
 - **About this episode** shows its description (in the expanded player and each episode's menu)
@@ -68,9 +76,9 @@ cover pictures, and an episode's description when you ask for it (no sign-in is 
 
 Characters and crew are not shown.
 
-The included episode list has no series list. To sort all your series, and to recognize newer
-episodes, run **Update from the Club** in AIO Downloader. Then, in the player, open **Folders**,
-choose the downloader's `app/catalog.json` under **A different catalog**, and press **Read the folder again**.
+The included episode list is updated with new versions of the player. For episodes newer than that, run
+**Update from the Club** in AIO Downloader, choose its `app/catalog.json` under **A different catalog**,
+and press **Read the folder again**.
 
 ## Linux note
 

@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -29,7 +30,7 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V2.0"
+VERSION = "V2.1"
 DOWNLOADER_PAGE = "https://github.com/davk-418/adventures-in-odyssey-downloader"
 API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -400,6 +401,27 @@ def scan(folder, catalog, cache=None, progress=None):
     return items, paths
 
 
+def downloader_root(folder):
+    """AIO Downloader's own folder, or None. The folder picked may also be the "app" folder inside it."""
+    if not folder:
+        return None
+    path = Path(folder)
+    for root in (path, path.parent):
+        if (root / "app" / "aio_gui.py").is_file() and (root / "AIO Downloader.pyw").is_file():
+            return root
+    return None
+
+
+def start_downloader(root, playlist):
+    """Open AIO Downloader's window with a playlist file already listed."""
+    if os.name == "nt":
+        command = [sys.executable, "-B", str(root / "AIO Downloader.pyw"), str(playlist)]
+    else:                                           # its start script uses its own Python packages
+        system = "mac" if sys.platform == "darwin" else "linux"
+        command = ["bash", str(root / system / "start.sh"), str(playlist)]
+    subprocess.Popen(command, cwd=str(root), start_new_session=True)
+
+
 class Player:
     def __init__(self):
         self.lock = threading.Lock()
@@ -462,6 +484,7 @@ class Player:
             user = dict(self.user)
         return {"version": VERSION, "settings": self.settings, "items": self.items, "user": user,
                 "problem": self.problem, "scans": self.scans, "catalog_count": len(self.catalog.records),
+                "downloader": downloader_root(self.settings.get("downloader")) is not None, "gaps": self.gaps(),
                 "dialogs": self.window is not None}
 
     def setup(self, body):
@@ -472,7 +495,10 @@ class Player:
             catalog = ""                        # remembered as "the included one", so the folder can move
         if not Catalog(catalog or BUNDLED).records:
             return {"error": "That is not a catalog.json from AIO Downloader."}
-        self.settings.update(folder=folder, catalog=catalog)
+        downloader = str(body.get("downloader", "")).strip().strip('"')
+        if downloader and not downloader_root(downloader):
+            return {"error": "AIO Downloader was not found in that folder. Pick the folder that holds \"AIO Downloader.pyw\"."}
+        self.settings.update(folder=folder, catalog=catalog, downloader=downloader)
         write_json(DATA / "settings.json", self.settings)
         self.rescan()
         return self.state()
@@ -543,7 +569,46 @@ class Player:
                 rec = known.get(i[:15])
                 number = f"{rec['number']}{rec.get('suffix', '')}" if rec and rec.get("number") is not None else ""
                 missing.append({"number": number, "title": rec["title"] if rec else ""})
-        return {"name": str(group.get("name") or "Imported playlist"), "keys": keys, "missing": missing}
+        return {"name": str(group.get("name") or "Imported playlist"), "keys": keys, "missing": missing,
+                "missing_ids": [i for i in ids if i[:15] not in have]}
+
+    def missing_from(self, album):
+        """The episodes of an album, season or list that are not in the library."""
+        col = self.catalog.group_named(album)
+        if not col or col.get("kind") == "audiobook":
+            return []
+        have = {i["key"][:15] for i in self.items}
+        members = sorted(self.catalog.members.get(group_key(col), []), key=lambda m: m[0])
+        return [r for _, r in members
+                if r.get("id") and r["id"][:15] not in have and not is_bonus(r)]
+
+    def gaps(self):
+        """{shelf name: how many of its episodes are missing}, for the album pages."""
+        names = {i["album"] for i in self.items if i["kind"] in ("album", "season", "series", "collection")}
+        return {n: len(m) for n in names if (m := self.missing_from(n))}
+
+    def complete(self, body):
+        """Hand missing episodes to AIO Downloader, as a .aiopl file it opens with."""
+        root = downloader_root(self.settings.get("downloader"))
+        if not root:
+            return {"error": "AIO Downloader was not found. Check its folder on the Folders page."}
+        if "AIO_OPEN_PLAYLIST" not in (root / "app" / "aio_gui.py").read_text(encoding="utf-8", errors="replace"):
+            return {"error": "That AIO Downloader is too old for this. Get version 9.7 or newer."}
+        if "album" in body:
+            name = str(body["album"])
+            ids = [r["id"] for r in self.missing_from(name)]
+        else:                                       # an imported playlist
+            found = self.import_playlist(body)
+            if "error" in found:
+                return found
+            name, ids = found["name"], found["missing_ids"]
+        if not ids:
+            return {"error": "Nothing is missing here."}
+        DATA.mkdir(parents=True, exist_ok=True)
+        playlist = DATA / "missing.aiopl"
+        write_json(playlist, {"contentGroupings": [{"name": name, "contentList": [{"id": i} for i in ids]}]})
+        start_downloader(root, playlist)
+        return {}
 
     def get_downloader(self, body):
         webbrowser.open(DOWNLOADER_PAGE)                    # a fixed address, never one from the page
@@ -648,7 +713,7 @@ def make_server(player, token):
             route = self.route()
             if route is None:
                 return
-            actions = {"downloader": player.get_downloader, "about": player.about, "setup": player.setup, "save": player.save, "pick": player.pick,
+            actions = {"downloader": player.get_downloader, "complete": player.complete, "about": player.about, "setup": player.setup, "save": player.save, "pick": player.pick,
                        "import": player.import_playlist, "export": player.export_playlist,
                        "rescan": lambda b: (player.rescan(), player.state())[1]}
             try:
