@@ -3,6 +3,17 @@
 It reads catalog.json and a folder (with all its subfolders), and shows a library, playlists and an
 Up Next queue. Everything stays on this computer: the page is served to this program only.
 Needs mutagen (tags and covers); pywebview gives it a window, otherwise it opens in your browser."""
+# HOW THIS FILE IS LAID OUT, top to bottom:
+#   1. settings and small helpers (where data lives, safe reading and writing of JSON)
+#   2. the catalog: the list of every episode, and matching your files against it
+#   3. scanning: walking your folder and turning each file into an entry for the page
+#   4. handing missing episodes to AIO Downloader
+#   5. the Player class: your settings and history, and every action the page can ask for
+#   6. the small web server that connects page.html to the Player class
+#   7. start-up
+#
+# The window you see is page.html. It has no access to your disk: it asks this program,
+# over an address only this computer can reach, and this program answers.
 import base64
 import html
 import json
@@ -20,6 +31,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# Both of these are optional at import time, so that a missing package gives a readable
+# message (mutagen) or a fallback to the web browser (pywebview) instead of a crash.
 try:
     import mutagen
     from mutagen.flac import Picture
@@ -30,17 +43,23 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V2.2"
+# VERSION is shown on the Folders page. Raise it with every released change.
+VERSION = "V2.3"
 DOWNLOADER_PAGE = "https://github.com/davk-418/adventures-in-odyssey-downloader"
+# The Club's public web address, used only to fetch an episode's description.
+# BROWSER is what we say we are when asking.
 API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/130.0.0.0 Safari/537.36")
+# The file types the player will pick up, with the "content type" each is sent to the page as.
 AUDIO = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".m4b": "audio/mp4", ".opus": "audio/ogg"}
+# The program's own folder (the one holding "app").
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def data_folder():
     """Where your history, stats and playlists live: outside the program, so a new version keeps them."""
+    # Each system has its own customary place for a program's saved data.
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
     elif sys.platform == "darwin":
@@ -50,14 +69,19 @@ def data_folder():
     return Path(base) / "AIO Player"
 
 
+# DATA is where settings, history and the scan cache are written.
 DATA = data_folder()
 BUNDLED = Path(__file__).resolve().parent / "catalog.json"     # comes with the player
 
 
+# Reduces text to bare letters and digits so that spellings can be compared:
+# "Whit's Flop", "WHITS FLOP" and "Whit’s  flop!" all become "whitsflop".
 def norm(text):
     return re.sub(r"[^a-z0-9]+", "", (text or "").lower().replace("&", "and"))
 
 
+# A missing or damaged file is never an error here: the caller says what to use instead.
+# "utf-8-sig" also accepts files that Windows Notepad saved with an invisible mark at the start.
 def read_json(path, default):
     try:
         return json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -65,11 +89,14 @@ def read_json(path, default):
         return default
 
 
+# Writes to a temporary file first and then swaps it in, so that closing the program or
+# losing power in the middle cannot leave half a file.
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(value), encoding="utf-8")
+    # Try the swap a few times, waiting a little longer each time.
     for wait in (0.1, 0.3, 0.6, None):
         try:
             os.replace(temp, path)              # never leaves a half-written file behind
@@ -80,13 +107,19 @@ def write_json(path, value):
             time.sleep(wait)
 
 
+# ---------- the catalog ----------
+# A "record" below is one episode as catalog.json describes it: id, number, title, pictures,
+# and "collection" (the album or season it belongs to) plus "also" (other lists it appears in).
 NUMBER_BADGE = re.compile(r"/album-[\w.]+-med\.png$", re.I)     # the Club's album art with a big number on it
 
 
+# What makes two "collection" entries the same group: its kind, number and title.
 def group_key(col):
     return col.get("kind"), col.get("number"), norm(str(col.get("title") or ""))
 
 
+# Extras that should not count as part of an album: bonus tracks, videos, lettered
+# episodes (such as 12a) and anything titled "BONUS ...".
 def is_bonus(rec):
     return bool(rec.get("bonus") or rec.get("suffix")) or rec.get("media") == "video" \
         or (rec.get("title") or "").upper().startswith("BONUS")
@@ -95,11 +128,14 @@ def is_bonus(rec):
 def clean_cover(recs, fallback, number):
     """Same rule as AIO Downloader: the box art (named like "71front-med.jpg"), failing that the picture
     most episodes share, else the first episode's. Never the one with the big number on it."""
+    # For numbered albums, look first for a picture whose name starts with the album number.
     if number is not None:
         box = re.compile(rf"/{number:02d}(-|front)", re.I)
         for r in recs:
             if box.search(r.get("cover_medium") or ""):
                 return r["cover_medium"]
+    # Otherwise use whichever picture appears most among the ordinary episodes, as long as at
+    # least three share it. If none do, the first episode's picture stands in.
     art = [r.get("cover_medium") for r in recs if r.get("cover_medium") and not is_bonus(r)]
     if not art:
         return fallback
@@ -109,6 +145,7 @@ def clean_cover(recs, fallback, number):
 
 def album_cover_list():
     """(number, suffix) of the episodes in album_covers.txt: they show the album's cover, not their own."""
+    # Lines starting with ";" are notes. The rest is a list such as "925, 924, #0922".
     try:
         lines = [l for l in (BUNDLED.parent / "album_covers.txt").read_text(encoding="utf-8-sig", errors="replace")
                  .splitlines() if not l.lstrip().startswith(";")]
@@ -118,18 +155,26 @@ def album_cover_list():
     return {(int(m.group(1)), m.group(2).lower()) for m in found if m}
 
 
+# Everything the player knows about episodes, loaded from one catalog.json.
+# It builds lookup tables once, so that matching thousands of files stays fast:
+#   records  every episode
+#   numbers  (episode number, letter) -> records
+#   titles   plain title -> records
+#   members  group -> the episodes in it, each with its place in the group
 class Catalog:
     def __init__(self, path):
         data = read_json(path, {}) if path else {}
         records = data.get("episodes") if isinstance(data, dict) else None
         self.records = [r for r in records if isinstance(r, dict)] if isinstance(records, list) else []
         self.numbers, self.titles = {}, {}
+        # Videos are left out of the lookups: the player only plays audio.
         for r in self.records:
             if r.get("media") == "video":
                 continue
             if r.get("number") is not None:
                 self.numbers.setdefault((r["number"], (r.get("suffix") or "").lower()), []).append(r)
             self.titles.setdefault(norm(r.get("title")), []).append(r)
+        # Series and collections must be filed first, so that "members" includes them.
         self.list_covers = self.add_lists((data.get("lists") or []) if isinstance(data, dict) else [])
         self.members = {}                       # collection -> [(position, record)]
         for r in self.records:
@@ -143,11 +188,14 @@ class Catalog:
         by_id = {r.get("id"): r for r in self.records if r.get("id")}
         covers = {}
         for group in lists:
+            # The catalog's "collection" is called "special" inside the records.
             kind = {"series": "series", "collection": "special"}.get(group.get("kind"))
             if not kind:
                 continue
+            # Drop the Club's "#3: " style numbering from the front of a list's name.
             name = re.sub(r"^#\s*[\d.]+\s*½?\s*:\s*", "", str(group.get("name") or ""))
             members = [by_id[i] for i in group.get("items") or [] if i in by_id]
+            # Note on each episode that it also belongs to this list, unless it already says so.
             for track, r in enumerate(members, 1):
                 have = [c for c in [r.get("collection")] + list(r.get("also") or []) if c]
                 if not any(c.get("kind") == kind and norm(c.get("title")) == norm(name) for c in have):
@@ -163,6 +211,7 @@ class Catalog:
         season = re.fullmatch(r"(?i)(?:club\s*)?season\s*(\d+)", text)
         numbered = re.match(r"(?i)(?:#|album\s*#?)\s*0*(\d+)", text)
         name = norm(text)
+        # Try every known group until one fits the tag, by number or by name.
         for key in self.members:
             col = next((c for _, r in self.members[key] for c in [r.get("collection")] + list(r.get("also") or [])
                         if c and group_key(c) == key), None)
@@ -180,8 +229,10 @@ class Catalog:
         recs = [r for _, r in sorted(self.members.get(group_key(col), []), key=lambda m: m[0])]
         if not recs:
             return ""
+        # A list may have its own picture; otherwise start from the first episode's.
         own = self.list_covers.get(group_key(col)) or recs[0].get("cover") or ""
         number = col.get("number") if col.get("kind") == "album" else None
+        # Albums and seasons (and any picture with the big number badge) get the cleaner choice.
         if col.get("kind") in ("album", "club_season") or NUMBER_BADGE.search(own):
             return clean_cover(recs, own, number)
         return own
@@ -189,12 +240,15 @@ class Catalog:
     def match(self, stem, title, album):
         """The catalog record for a file, from its number and title. Files from other programs name things
         every which way ("#1,021 Out of the Spotlight", "05 - Whit's Flop"), so both are cleaned first."""
+        # Matching happens in steps: by title, then by number, and where the two disagree the
+        # title wins, since numbers in other people's file names are often track numbers.
         keys = [norm(t) for t in (title, strip_number(title), strip_number(stem)) if norm(t)]
         by_title = next((self.titles[k] for k in keys if k in self.titles), [])
         books = [r for r in by_title if (r.get("collection") or {}).get("kind") == "audiobook"]
         if norm(album) in ("audiobook", "audiobooks"):      # an audiobook's number is not an episode number
             return books[0] if books else None
         by_title = [r for r in by_title if r not in books] or books
+        # An episode number written like "#934" in the file name or the title tag.
         m = NUMBERED.search(stem) or NUMBERED.search(title or "")
         found = self.numbers.get((int(m.group(1).replace(",", "")), m.group(2).lower())) if m else None
         if not found or (by_title and not any(r in by_title for r in found)):
@@ -202,12 +256,15 @@ class Catalog:
         if not found:
             return None
 
+        # Several records can still remain (a re-release, say). Prefer the one whose title matches
+        # exactly and whose album agrees with the file's album tag.
         def closeness(r):
             col = r.get("collection") or {}
             return (norm(r.get("title")) in keys, bool(col.get("title")) and norm(col["title"]) in norm(album))
         return max(found, key=closeness)
 
 
+# "#1,021" and "#0934b" both count: group 1 is the number, group 2 the optional letter.
 NUMBERED = re.compile(r"#\s*0*(\d{1,3}(?:,\d{3})+|\d+)([a-z]?)\b", re.I)
 
 
@@ -226,6 +283,7 @@ def shelf_name(col):
     return "Audiobooks" if kind == "audiobook" else str(title)
 
 
+# ---------- reading the audio files ----------
 def tags_of(path):
     """title, album, track number and length in seconds."""
     title = album = ""
@@ -239,6 +297,7 @@ def tags_of(path):
             number = re.match(r"\d+", (tags.get("tracknumber") or [""])[0])
             track = int(number.group()) if number else 0
             length = round(getattr(f.info, "length", 0) or 0)
+    # Any failure just means the file has no usable tags.
     except Exception:                           # one damaged file must not stop the scan
         pass
     return title, album, track, length
@@ -251,6 +310,7 @@ def cover_of(path):
         tags = f.tags if f is not None else None
         if tags is None:
             return None
+        # Each file type stores its cover differently.
         if hasattr(tags, "getall"):             # mp3
             pics = tags.getall("APIC")
             return (pics[0].data, pics[0].mime) if pics else None
@@ -269,6 +329,7 @@ def collection_for(rec, album):
     """The record's collection (or one it is "also" in) that the file's album tag names, or None."""
     name = norm(album)
     cols = [c for c in [rec.get("collection")] + list(rec.get("also") or []) if c]
+    # Returns None when nothing fits, and the caller then tries other clues.
     for col in cols:                                     # the exact name first: one name can contain another
         if name == norm(shelf_name(col)) or name == norm(col.get("title")):
             return col
@@ -284,6 +345,7 @@ def collection_for(rec, album):
                  and norm(c["title"]) in name), None)
 
 
+# The catalog's names for kinds of group, translated to the names page.html uses.
 KINDS = {"album": "album", "club_season": "season", "audiobook": "audiobook", "series": "series",
          "special": "collection"}
 
@@ -299,9 +361,11 @@ def kind_from_name(album):
     return "other"                                          # a playlist, or a folder of your own
 
 
+# Lists whose cover should be one particular episode's picture: plain name -> (number, letter).
 COVER_PICKS = {"theleonardmeltsnersaga": (596, "")}
 
 
+# Walks all subfolders in a steady order. Names starting with "." are hidden files and are skipped.
 def audio_files(base):
     for top, dirs, files in os.walk(base):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
@@ -311,6 +375,8 @@ def audio_files(base):
                 yield path
 
 
+# The heart of the library. For each file: read its tags (or reuse the cached ones), find the
+# episode in the catalog, decide which shelf it belongs on, and record what the page needs.
 def scan(folder, catalog, cache=None, progress=None):
     """Every audio file under the folder. Returns (episodes for the page, paths in the same order).
     cache: {file: [size, time changed, title, album, track, length]}, so unchanged files are not reread."""
@@ -326,17 +392,21 @@ def scan(folder, catalog, cache=None, progress=None):
             stat = path.stat()
         except OSError:
             continue
+        # A file with the same size and change time as last run does not need to be opened again.
         known = cache.get(rel)
         if known and known[:2] == [stat.st_size, stat.st_mtime_ns]:
             title, album, track, length = known[2:]
         else:
             title, album, track, length = tags_of(path)
         fresh[rel] = [stat.st_size, stat.st_mtime_ns, title, album, track, length]
+        # Which episode is this?
         rec = catalog.match(path.stem, title, album)
         number = rec.get("number") if rec else None
+        # Some programs fill the album tag with a meaningless default; treat that as no tag.
         tagged = bool(album) and norm(album) not in ("adventuresinodyssey", "aio", "unknownalbum")
         parent = path.parent.name if path.parent != base else ""
         first = (rec or {}).get("collection") or {}
+        # Choose an album name: the tag, else the folder's name, else the catalog's, else "Other".
         album = album or parent or first.get("title") or "Other"
         if first.get("kind") == "audiobook":
             album = "Audiobooks"
@@ -351,6 +421,9 @@ def scan(folder, catalog, cache=None, progress=None):
         kind = KINDS.get((col or {}).get("kind")) or kind_from_name(album)
         # the episode's own picture, which may be a custom one
         art = (rec or {}).get("cover_medium") or (rec or {}).get("cover") or ""
+        # n is the file's position in the list; the page uses it to ask for audio and covers.
+        # "key" identifies the episode in your history: the Club's id when known (so it survives
+        # moving or renaming files), otherwise the file's path inside your folder.
         n = len(items)
         items.append({
             "n": n, "key": (rec or {}).get("id") or rel, "file": rel,
@@ -375,6 +448,8 @@ def scan(folder, catalog, cache=None, progress=None):
         if have is None and url:
             have = next((i["n"] for i in items if i["art"] == url), None)
         boxes[album] = [have, url]
+    # Some episodes have custom pictures that look out of place (see album_covers.txt):
+    # give those the album's cover, keeping a note of it in "plain".
     plain = album_cover_list()
     for item in items:
         item["box"] = boxes.get(item["album"])
@@ -396,16 +471,19 @@ def scan(folder, catalog, cache=None, progress=None):
                 for i in items:
                     if i["album"] == album:
                         i["box"] = [pick["n"], pick["art"]]
+    # Keep only the files that still exist in the cache.
     cache.clear()
     cache.update(fresh)
     return items, paths
 
 
+# ---------- AIO Downloader ----------
 def downloader_root(folder):
     """AIO Downloader's own folder, or None. The folder picked may also be the "app" folder inside it."""
     if not folder:
         return None
     path = Path(folder)
+    # A folder only counts if it really holds the downloader's two tell-tale files.
     for root in (path, path.parent):
         if (root / "app" / "aio_gui.py").is_file() and (root / "AIO Downloader.pyw").is_file():
             return root
@@ -414,16 +492,23 @@ def downloader_root(folder):
 
 def start_downloader(root, playlist, folder):
     """Open AIO Downloader's window with a playlist file already listed, saving into the player's folder."""
+    # The downloader receives two arguments: the playlist to list, and where to save.
     if os.name == "nt":
         command = [sys.executable, "-B", str(root / "AIO Downloader.pyw"), str(playlist), str(folder)]
     else:                                           # its start script uses its own Python packages
         system = "mac" if sys.platform == "darwin" else "linux"
         command = ["bash", str(root / system / "start.sh"), str(playlist), str(folder)]
+    # Popen starts it and carries on without waiting: the player keeps working.
     subprocess.Popen(command, cwd=str(root), start_new_session=True)
 
 
+# ---------- the player itself ----------
+# One Player exists while the program runs. Methods that take "body" are the actions the
+# page can request (see "actions" in make_server); what they return is sent back to the page.
 class Player:
     def __init__(self):
+        # "lock" guards the saved data, "scan_lock" makes sure only one scan runs at a time.
+        # (The page can send several requests at once.)
         self.lock = threading.Lock()
         self.scan_lock = threading.Lock()
         self.settings = read_json(DATA / "settings.json", {})
@@ -444,6 +529,7 @@ class Player:
 
     def rescan(self):
         """Read the folder in the background, so the window opens at once."""
+        # Ignore the request if a scan is already under way.
         with self.scan_lock:
             if self.scanning:
                 return
@@ -451,6 +537,7 @@ class Player:
         threading.Thread(target=self.read_folder, daemon=True).start()
 
     def read_folder(self):
+        # Called by scan() so the page can draw its progress bar.
         def progress(done, total):
             self.done, self.total = done, total
 
@@ -462,6 +549,7 @@ class Player:
             items, paths = [], []
             if folder and Path(folder).is_dir():
                 saved = read_json(DATA / "scan.json", {})
+                # The cache is only valid for the folder it was made from.
                 cache = saved.get("files", {}) if saved.get("folder") == folder else {}
                 items, paths = scan(folder, self.catalog, cache, progress)
                 try:
@@ -474,10 +562,12 @@ class Player:
         except Exception as e:
             self.problem = f"The folder could not be read: {e}"
         finally:
+            # Counted even when the scan failed, so the page reloads pictures.
             self.scans += 1
             self.scanning = False
 
     def state(self):
+        # While scanning, the page only gets the progress numbers and asks again shortly.
         if self.scanning:
             return {"scanning": True, "done": self.done, "total": self.total}
         with self.lock:
@@ -488,6 +578,7 @@ class Player:
                 "dialogs": self.window is not None}
 
     def setup(self, body):
+        # Pasted paths often come wrapped in quotes; remove them.
         folder, catalog = str(body.get("folder", "")).strip().strip('"'), str(body.get("catalog", "")).strip().strip('"')
         if not folder or not Path(folder).is_dir():
             return {"error": "That folder was not found."}
@@ -504,6 +595,7 @@ class Player:
         return self.state()
 
     def save(self, body):
+        # The page sends only the parts that changed; each replaces the stored part.
         with self.lock:
             for key in ("progress", "favorites", "ratings", "playlists", "queue", "current", "options", "stats"):
                 if key in body:
@@ -517,8 +609,10 @@ class Player:
         """An episode's description, asked of the Club once (no sign-in) and then kept."""
         wanted = str(body.get("id", ""))
         rec = next((r for r in self.catalog.records if r.get("id") == wanted), None)
+        # Only ids found in the catalog are used, because the id goes into a web address.
         if not rec or not re.fullmatch(r"[A-Za-z0-9]{15,18}", wanted):
             return {"error": "Only episodes listed in the catalog have a description."}
+        # about.json remembers descriptions already fetched.
         with self.lock:
             saved = read_json(DATA / "about.json", {})
         if saved.get(wanted):
@@ -531,6 +625,7 @@ class Player:
             text = data.get("description") or ""
         except (OSError, ValueError, AttributeError):
             return {"error": "The description could not be fetched. Check your internet connection."}
+        # The description arrives as web page text: remove the markup and tidy the spacing.
         text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(text)))).strip()
         if not text:
             return {"error": "The Club has no description for this episode."}
@@ -560,6 +655,8 @@ class Player:
             ids = [str(i["id"]) for i in group["contentList"]]
         except (TypeError, KeyError, IndexError):
             return {"error": "That is not a readable .aiopl playlist."}
+        # Ids come in a 15 and an 18 character form that mean the same episode,
+        # so only the first 15 characters are compared.
         have = {i["key"][:15]: i["key"] for i in self.items}
         keys = [have[i[:15]] for i in ids if i[:15] in have]
         known = {r["id"][:15]: r for r in self.catalog.records if r.get("id")}
@@ -589,11 +686,13 @@ class Player:
 
     def complete(self, body):
         """Hand missing episodes to AIO Downloader, as a .aiopl file it opens with."""
+        # The downloader must be present, and new enough to accept a playlist when it starts.
         root = downloader_root(self.settings.get("downloader"))
         if not root:
             return {"error": "AIO Downloader was not found. Check its folder on the Folders page."}
         if "AIO_OPEN_PLAYLIST" not in (root / "app" / "aio_gui.py").read_text(encoding="utf-8", errors="replace"):
             return {"error": "That AIO Downloader is too old for this. Get version 9.7 or newer."}
+        # Two ways in: the button on an album page, or the prompt after opening a playlist.
         if "album" in body:
             name = str(body["album"])
             ids = [r["id"] for r in self.missing_from(name)]
@@ -604,6 +703,7 @@ class Player:
             name, ids = found["name"], found["missing_ids"]
         if not ids:
             return {"error": "Nothing is missing here."}
+        # Written in the same .aiopl format the downloader already reads.
         DATA.mkdir(parents=True, exist_ok=True)
         playlist = DATA / "missing.aiopl"
         write_json(playlist, {"contentGroupings": [{"name": name, "contentList": [{"id": i} for i in ids]}]})
@@ -615,6 +715,7 @@ class Player:
         return {}
 
     def export_playlist(self, body):
+        # Strip the characters Windows does not allow in file names.
         name = str(body.get("name") or "Playlist")
         safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", name).strip(" .") or "Playlist"
         dest = DATA / "playlists" / f"{safe[:80].strip(' .')}.aiopl"
@@ -624,10 +725,15 @@ class Player:
         return {"path": str(dest), "count": len(ids)}
 
 
+# ---------- the web server ----------
+# The page talks to the program through this. Two safety measures: it only listens on this
+# computer (127.0.0.1), and every address must contain a random secret made at start-up,
+# so other programs and websites cannot read your library.
 def make_server(player, token):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
+        # Keep the console quiet: no line per request.
         def log_message(self, *args):
             pass
 
@@ -653,12 +759,17 @@ def make_server(player, token):
         def json(self, value):
             self.reply(200, json.dumps(value).encode(), "application/json", [("Cache-Control", "no-store")])
 
+        # Files are asked for by their position in the scan, never by a path, so the page
+        # cannot request anything outside your library.
         def file_at(self, number):
             return player.paths[int(number)] if number.isdecimal() and int(number) < len(player.paths) else None
 
+        # Audio players fetch a file in pieces ("Range" requests), which is what lets you
+        # jump to the middle of an episode without loading all of it.
         def send_audio(self, path):
             size = path.stat().st_size
             start, end, status = 0, size - 1, 200
+            # "bytes=100-199", "bytes=100-" (to the end) or "bytes=-500" (the last 500).
             m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
             if m and (m.group(1) or m.group(2)):
                 if m.group(1):
@@ -678,6 +789,7 @@ def make_server(player, token):
             with open(path, "rb") as f:
                 f.seek(start)
                 left = end - start + 1
+                # Send 64 KB at a time.
                 while left > 0:
                     chunk = f.read(min(left, 65536))
                     if not chunk:
@@ -685,6 +797,7 @@ def make_server(player, token):
                     self.wfile.write(chunk)
                     left -= len(chunk)
 
+        # GET: the page itself, the current state, audio files and cover pictures.
         def do_GET(self):
             route = self.route()
             if route is None:
@@ -709,6 +822,7 @@ def make_server(player, token):
             except OSError:
                 self.close_connection = True
 
+        # POST: actions that change something or ask for something. The address picks the method.
         def do_POST(self):
             route = self.route()
             if route is None:
@@ -729,6 +843,7 @@ def make_server(player, token):
     return server
 
 
+# The whole interface, read once at start-up.
 PAGE = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
 
 
@@ -739,6 +854,9 @@ def move_old_data():
         shutil.copytree(old, DATA, dirs_exist_ok=True)      # the old folder stays, as a backup
 
 
+# ---------- start-up ----------
+# Order: check mutagen, make the secret, load the Player (which starts scanning in the
+# background), start the server, then open the window or the browser.
 def main():
     if mutagen is None:
         print("This needs mutagen:   pip install mutagen pywebview")
@@ -748,6 +866,7 @@ def main():
     player = Player()
     server = make_server(player, token)
     address = f"http://127.0.0.1:{server.server_port}/{token}/"
+    # Without pywebview, or with --browser, use the normal web browser.
     if webview is None or "--browser" in sys.argv:
         print(f"AIO Player is running. Close this window to stop it.\n{address}")
         webbrowser.open(address)
@@ -756,6 +875,8 @@ def main():
         except KeyboardInterrupt:
             pass
         return 0
+    # With a window: the server runs in the background and the window stays in charge.
+    # Closing the window ends the program.
     threading.Thread(target=server.serve_forever, daemon=True).start()
     player.window = webview.create_window("AIO Player", address, width=1200, height=820, min_size=(560, 560),
                                           background_color="#131519",

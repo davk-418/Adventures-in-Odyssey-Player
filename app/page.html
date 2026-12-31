@@ -1,15 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AIO Player</title>
+<!--
+ AIO Player's whole interface in one file, served by aio_player.py.
+   <style>   how it looks
+   <body>    the fixed frame: side menu, main area, bottom bar, expanded player
+   <script>  everything that happens
+ There is no framework and nothing to build: edit, save and restart the player.
+-->
 <style>
+/* ---------- colors ----------
+   Every color is a variable, so a theme only has to change these. Light is the default,
+   dark applies when the system asks for it, and data-theme on <html> overrides both.
+   (A custom color theme replaces the variables from the script: see applyLook.) */
 :root{--bg:#f6f4f0;--side:#eeebe4;--panel:#fff;--hover:#ece8e0;--line:#ded9cf;--text:#1e2026;--mute:#666a73;--accent:#955700;--on:#fff;--soft:#f6e8d0;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#131519;--side:#0f1114;--panel:#1b1e24;--hover:#242831;--line:#2c3039;--text:#eceae6;--mute:#9ba0aa;--accent:#f0ab4c;--on:#1e1405;--soft:#322817;color-scheme:dark}}
 :root[data-theme=light]{--bg:#f6f4f0;--side:#eeebe4;--panel:#fff;--hover:#ece8e0;--line:#ded9cf;--text:#1e2026;--mute:#666a73;--accent:#955700;--on:#fff;--soft:#f6e8d0;color-scheme:light}
 :root[data-theme=dark]{--bg:#131519;--side:#0f1114;--panel:#1b1e24;--hover:#242831;--line:#2c3039;--text:#eceae6;--mute:#9ba0aa;--accent:#f0ab4c;--on:#1e1405;--soft:#322817;color-scheme:dark}
+/* ---------- basics: text, buttons, inputs, sliders ---------- */
 *{box-sizing:border-box}
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hide{display:none!important}.mute{color:var(--mute);font-size:13px}
+/* Icons are drawn as lines in the current text color; .solid ones are filled instead. */
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 svg.solid{fill:currentColor}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
@@ -20,10 +33,12 @@ svg.solid{fill:currentColor}
 .ic:hover:not(:disabled){background:var(--hover)}.ic.on{color:var(--accent)}.ic.on.heart svg{fill:currentColor}
 input[type=text],input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;width:100%}
 select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+/* Sliders are restyled. --p (set by the script) is how far along, so the passed part is colored. */
 input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:18px;margin:0;min-width:0;cursor:pointer;--p:0%}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--p),var(--line) var(--p))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;background:var(--accent)}
 
+/* ---------- the frame: side menu on the left, page on the right ---------- */
 #app{flex:1;display:flex;min-height:0}
 nav{width:216px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:3px;overflow:auto}
 nav .brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;padding:2px 10px 18px;color:var(--accent)}nav .brand span{color:var(--text)}
@@ -38,17 +53,22 @@ h1{margin:0 0 4px;font-size:26px;line-height:1.2;overflow-wrap:anywhere}h2{margi
 h2 small{font-weight:400;color:var(--mute);font-size:13px;margin-left:8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}.chips .btn{padding:5px 14px}
 
+/* ---------- covers and episode rows ----------
+   .art is a fixed-shape box; the picture fits inside it uncropped. */
 .art{aspect-ratio:10/9;display:flex;align-items:center;justify-content:center;color:var(--mute);min-width:0;position:relative;overflow:hidden;background:var(--panel);border-radius:6px}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #bigart .art{background:none}
+/* Titles stay selectable even though they sit inside buttons. */
 button{user-select:text;-webkit-user-select:text}
 .row .name b,.row .name .mute,.card b,.card .mute{width:fit-content;max-width:100%}
+/* Drag and drop: the line shows where the row will land; .moved flashes where it went. */
 .row.dragging{opacity:.4}.row.drop-before{box-shadow:inset 0 3px 0 var(--accent)}.row.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
 .row.moved{animation:moved 1.6s ease-out}@keyframes moved{0%,40%{background:var(--soft);outline:2px solid var(--accent)}100%{outline:2px solid transparent}}
 .num{width:26px;flex:none;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 .about{margin:8px auto 0;max-height:22vh;overflow:auto;text-align:left;color:var(--mute);white-space:pre-wrap}
 .modes{display:flex;gap:8px;flex-wrap:wrap}.hexrow{display:flex;gap:10px;align-items:center;margin-top:14px}.hexrow input[type=color]{width:46px;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:3px;cursor:pointer}.hexrow input[type=text]{width:120px}
 .art svg{width:34%;height:34%;opacity:.6}.art.none{background:var(--hover)}
+/* The grid of album cards: as many columns as fit. */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:22px 16px}
 .card{display:flex;flex-direction:column;gap:3px;text-align:left;min-width:0;border-radius:10px;padding:8px;margin:-8px}
 .card:hover{background:var(--hover)}.card .art{margin-bottom:6px}
@@ -58,10 +78,12 @@ button{user-select:text;-webkit-user-select:text}
 .resume button{display:flex;gap:12px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
 .resume button:hover{background:var(--hover)}.resume .art{width:76px;flex:none}.resume span{flex:1;min-width:0;display:block}.resume b,.resume .mute{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* The heading of an album or playlist page: big cover beside the title and buttons. */
 .head{display:flex;gap:26px;align-items:flex-end;margin:6px 0 24px;flex-wrap:wrap}.head>.art{width:230px;flex:none}.head>div:not(.art){flex:1;min-width:260px}
 .head .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .back{display:inline-flex;align-items:center;gap:4px;color:var(--mute);margin-bottom:8px}.back:hover{color:var(--text)}
 
+/* One episode in a list. .now marks the one playing. */
 .row{display:flex;align-items:center;gap:14px;padding:7px 8px;border-radius:10px}.row:hover{background:var(--hover)}
 .row.now{background:var(--soft)}.row.now .name b{color:var(--accent)}
 .row .thumb{position:relative;width:62px;flex:none}
@@ -74,6 +96,7 @@ button{user-select:text;-webkit-user-select:text}
 .row[draggable=true]{cursor:grab}
 .grip{color:var(--mute);width:16px;flex:none;display:flex;justify-content:center}
 
+/* Messages for empty pages, the Folders page and the scan progress bar. */
 .empty{text-align:center;padding:60px 20px;max-width:420px;margin:0 auto;color:var(--mute)}.empty>svg{width:44px;height:44px;opacity:.7}.empty b{display:block;color:var(--text);font-size:17px;margin:10px 0 4px}.empty .btn{margin:16px 4px 0;color:var(--text)}.empty .btn.main{color:var(--on)}
 
 .setup{max-width:620px;margin:4vh auto}.setup .step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
@@ -82,6 +105,7 @@ button{user-select:text;-webkit-user-select:text}
 .warn{background:var(--soft);border-radius:10px;padding:10px 14px;margin:12px 0}
 .meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:18px 0 8px}.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
 
+/* ---------- bottom playback bar (shown once something is loaded) ---------- */
 footer{display:none;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line)}
 body.playing footer{display:grid}
 #mini{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;border-radius:8px}#mini .art{width:66px;flex:none}#mini span{min-width:0}
@@ -92,6 +116,7 @@ body.playing footer{display:grid}
 .seek{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.seek input{flex:1}
 .side{display:flex;justify-content:flex-end;align-items:center;gap:6px}.side .vol{width:100px}
 
+/* ---------- expanded player: cover and controls, with Up Next beside it ---------- */
 #player{position:fixed;inset:0;z-index:4;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,520px)}
 #stage{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 36px 26px;min-height:0;overflow:auto}
 #stage>*{width:100%;max-width:640px}
@@ -105,11 +130,13 @@ body.playing footer{display:grid}
 #queue{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
 #queue .tools{display:flex;align-items:center;gap:10px;padding:16px 14px 12px;border-bottom:1px solid var(--line)}#queue .tools h2{margin:0;flex:1}
 #qlist{flex:1;overflow:auto;padding:8px}#qlist .row{gap:8px}#qlist .row .thumb{width:54px}#qlist .empty{padding-top:40px}
+/* An on/off switch made from an ordinary checkbox. */
 .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .switch input{-webkit-appearance:none;appearance:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;margin:0;cursor:pointer}
 .switch input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--mute);transition:left .15s}
 .switch input:checked{background:var(--accent)}.switch input:checked::after{left:17px;background:var(--on)}
 
+/* ---------- pop-up menus, dialogs and the short notice at the top ---------- */
 .menu{position:fixed;z-index:8;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:230px;box-shadow:0 12px 34px #0006;max-height:90vh;overflow:auto}
 .menu>button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:7px}.menu>button:hover:not(:disabled),.menu>button:focus-visible{background:var(--hover)}
 .menu>button span{flex:1}.menu>button .tick{color:var(--accent)}
@@ -122,6 +149,7 @@ dialog .foot{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 #toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:12px;display:flex;gap:14px;align-items:center;background:var(--text);color:var(--bg);padding:9px 16px;border-radius:10px;max-width:calc(100vw - 32px);width:max-content;overflow-wrap:anywhere;box-shadow:0 8px 24px #0005}
 #toast button{font-weight:700;text-decoration:underline;color:inherit}
 
+/* ---------- filter buttons, stats tiles and charts, theme swatches ---------- */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chip{padding:5px 13px;border:1px solid var(--mute);border-radius:99px;font-size:13px}.chip.on{background:var(--text);border-color:var(--text);color:var(--bg,#131519)}
 dialog p{white-space:pre-line;max-height:46vh;overflow:auto}
 dialog .foot .link{margin-right:auto}
@@ -135,14 +163,19 @@ dialog .foot .link{margin-right:auto}
 .swatches i{display:block;height:34px;border-radius:7px;margin-bottom:8px;background:linear-gradient(90deg,var(--panel) 65%,var(--accent) 65%);border:1px solid var(--line)}
 .setting{margin:10px 0}.setting select{margin-left:10px}
 
+/* The "cover glow": a heavily blurred copy of the cover behind the expanded player. */
 #fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 #stage{position:relative;isolation:isolate}#stage>*:not(#fx){position:relative;z-index:1}#stage>#fx{position:absolute;max-width:none}
 #fx img{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(60px) saturate(1.5);opacity:.4;}
 
+/* The narrowed Up Next column: only the little pictures. */
 #player.slim{grid-template-columns:minmax(0,1fr) 96px}
 #player.slim #queue .tools{justify-content:center;padding:12px 6px}#player.slim #queue .tools>:not(#slim){display:none}
 #player.slim #qlist .row{justify-content:center}#player.slim #qlist .row>:not(.thumb){display:none}
 
+/* ---------- smaller windows ----------
+   Below 1000px the bottom bar drops to two lines; below 760px the side menu moves to the
+   top and the expanded player becomes one scrolling column. */
 @media(max-width:1000px){
  footer{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}footer .centre{order:3;grid-column:1/-1}.side .vol,.side select{display:none}
 }
@@ -160,15 +193,18 @@ dialog .foot .link{margin-right:auto}
  #player.slim{display:block}#slim{display:none}#player.slim #queue .tools>:not(#slim){display:revert}#player.slim #queue .tools h2{display:block}#player.slim #qlist .row{justify-content:flex-start}#player.slim #qlist .row>:not(.thumb){display:revert}
 }
 </style></head><body>
+<!-- Library side: the menu, search box and page area are filled in by the script. -->
 <div id="app">
  <nav aria-label="Sections"></nav>
  <div id="col"><div id="top"><input id="search" type="search" placeholder="Search by title or number  ( / )" aria-label="Search"></div><main id="main"></main></div>
 </div>
+<!-- Bottom bar: what is playing, main controls, favorite, speed and volume. -->
 <footer>
  <button id="mini" title="Open the player and Up Next"></button>
  <div class="centre"><div class="transport" data-transport></div><div class="seek"><span class="at">0:00</span><input type="range" class="pos" min="0" max="1000" value="0" aria-label="Position"><span class="len">0:00</span></div></div>
  <div class="side"><button class="ic heart" data-act="fav"></button><select class="rate" aria-label="Speed"></select><button class="ic" data-act="mute"></button><input type="range" class="vol" min="0" max="100" aria-label="Volume"><button class="ic" data-act="open" title="Up Next" aria-label="Up Next"></button><button class="ic" data-act="open" id="expand" title="Expand the player" aria-label="Expand the player"></button></div>
 </footer>
+<!-- Expanded player, hidden until opened. "data-act" names what a button does (see ACT). -->
 <div id="player" class="hide" role="dialog" aria-label="Player">
  <section id="stage">
   <div id="fx" aria-hidden="true"></div>
@@ -184,15 +220,36 @@ dialog .foot .link{margin-right:auto}
   <div id="qlist"></div>
  </aside>
 </div>
+<!-- The short notice, and the single audio element that does all the playing. -->
 <div id="toast" class="hide" role="status"></div>
 <audio id="audio" preload="metadata"></audio>
 <script>
 "use strict";
+/* ============================================================================
+   How the script works, in short:
+     - S is what the program reported (your files); user is what you have saved.
+     - Each page is drawn from scratch by render(), according to "view".
+     - The <audio> element plays; its events keep the screen and your history up to date.
+     - Every change is sent back to the program with save() so it is kept.
+   ============================================================================ */
+// $ finds one element by id, $$ finds all that match a CSS selector
 const $=id=>document.getElementById(id),$$=s=>[...document.querySelectorAll(s)],audio=$("audio");
+// S          the program's state: items (one per file), settings, etc.
+// user       progress, favorites, ratings, playlists, queue, options, stats
+// byKey      episode key -> item
+// view       which page is shown, such as ["album","Album 40 - ..."]
+// current    the episode loaded in the player
+// history_   keys played before, for the Previous button
+// spot       where we are in Up Next, even if the current episode was removed from it
+// ready      the audio's length is known, so positions can be trusted
+// groupCache albums worked out once; limits: how far each long list has been drawn
 let S={items:[],settings:{}},user={},byKey={},view=["library"],current=null,history_=[],spot=0,ready=false,lastSave=0,dragging=null,groupCache=null,limits={},menuOff=null,failed=false;
 
 /* ---------- small helpers ---------- */
+// el("div",{className:"x"},child1,child2): builds an element. Empty children are skipped.
+// Text is always added as text, never as markup, so titles cannot inject anything.
 function el(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{}))k in e&&!k.startsWith("data-")&&k!=="role"?e[k]=v:e.setAttribute(k,v);e.append(...kids.filter(x=>x!=null&&x!==false));return e}
+// The icons, as SVG drawings by name.
 const P={chart:'<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',palette:'<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17a8.500 8.500 0 0 0 0-17z" fill="currentColor"/>',right:'<path d="M9 5l7 7-7 7"/>',library:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',playlists:'<path d="M4 6h12M4 11h12M4 16h7M15 14v7l5-3.500z"/>',
  heart:'<path d="M12 20s-8-4.700-8-10.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15.300 12 20 12 20z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',play:'<path d="M8 5.500v13l11-6.500z"/>',pause:'<path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/>',
@@ -204,27 +261,38 @@ const P={chart:'<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',palette:'<circle c
  vol:'<path d="M4 9.500h4l5-4v13l-5-4H4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>',muted:'<path d="M4 9.500h4l5-4v13l-5-4H4zM16.500 9.500l5 5M21.500 9.500l-5 5"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',edit:'<path d="M4 20l1-4L16 5l3 3L8 19z"/>',save:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',search:'<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>',
  note:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',stop:'<path d="M6 6h12v12H6z"/>',radio:'<path d="M4 9h16v11H4zM6 9l11-6"/><circle cx="9" cy="14.500" r="2.500"/><path d="M14 13h4M14 16h4"/>'};
+// icon() makes one; setIcon() swaps a button's icon only when it actually changes.
 function icon(name){const t=document.createElement("template");t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"${/^(play|pause|prev|next|stop)$/.test(name)?' class="solid"':""}>${P[name]}</svg>`;return t.content.firstChild}
 function setIcon(b,name){if(b.dataset.icon!==name){b.dataset.icon=name;b.replaceChildren(icon(name))}}
+// ib: a round icon button. tb: a button with an optional icon and text.
 const ib=(name,title,fn,cls)=>el("button",{type:"button",className:"ic"+(cls?" "+cls:""),title,"aria-label":title,onclick:fn},icon(name));
 const tb=(name,text,fn,cls)=>el("button",{type:"button",className:"btn"+(cls?" "+cls:""),onclick:fn},name&&icon(name),text);
+// time: 1:02:03 style. long: "1 hr 2 min" style.
 const time=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
 const long=s=>{const m=Math.round(s/60);return m<60?`${m} min`:`${Math.floor(m/60)} hr ${m%60} min`};
+// label: "#934 Title". count: "1 episode" / "2 episodes".
 const label=i=>(i.number!=null?`#${i.number}${i.suffix} `:"")+i.title;
 const count=n=>`${n} episode${n===1?"":"s"}`;
+// unique: drop repeated episodes. found: keys -> items, ignoring files that are gone.
 const unique=list=>{const seen=new Set();return list.filter(i=>!seen.has(i.key)&&seen.add(i.key))};
 const found=keys=>keys.map(k=>byKey[k]).filter(Boolean);
+// plain: simplified text for searching.
 const plain=s=>s.toLowerCase().replace(/&/g,"and").replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 
 /* ---------- talking to the program ---------- */
+// api("name",data) asks the program to do something; with no data it just reads.
 async function api(path,body){const r=await fetch(path,body?{method:"POST",body:JSON.stringify(body)}:undefined);return r.json()}
 let saving=Promise.resolve();                       // one save at a time, so an older one never lands last
 function send(body){return saving=saving.then(()=>api("save",body)).then(r=>{if(r.error)toast(r.error)}).catch(()=>toast("Could not save. Is AIO Player still running?"))}
+// save("favorites","options") sends those parts of user to be written to disk.
 const save=(...keys)=>send(Object.fromEntries(keys.map(k=>[k,user[k]])));
 
+// A short notice at the top, optionally with one button such as Undo.
 function toast(text,action,fn){const t=$("toast");t.replaceChildren(el("span",null,text),...(action?[el("button",{textContent:action,onclick:()=>{t.classList.add("hide");fn()}})]:[]));t.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hide"),action?8000:4000)}
 
 /* ---------- dialogs and menus ---------- */
+// Shows a pop-up and waits for the answer. Resolves to the typed text, the number of the
+// chosen item, true for OK, or null if cancelled.
 function dialog({title,text,input,value,ok="OK",danger,choices,plainClose,extra}){return new Promise(done=>{
  const field=input?el("input",{type:"text",value:value||"",placeholder:input,"aria-label":input}):null;let answer=null;
  const d=el("dialog",null,el("form",{method:"dialog",onsubmit:e=>{if(e.submitter?.value==="ok"){const v=field?field.value.trim():true;if(!v){e.preventDefault();field.focus();return}answer=v}}},
@@ -233,6 +301,8 @@ function dialog({title,text,input,value,ok="OK",danger,choices,plainClose,extra}
   field,el("div",{className:"foot"},el("button",{className:"btn "+(danger?"danger":"main"),value:"ok",textContent:ok}),!plainClose&&el("button",{className:"btn",type:"button",textContent:"Cancel",onclick:()=>d.close()}),extra&&el("button",{className:"link",type:"button",textContent:extra[0],onclick:()=>{extra[1]();d.close()}}))));
  d.onclose=()=>{d.remove();done(answer)};document.body.append(d);d.showModal();if(field){field.focus();field.select()}})}
 
+// The "..." menus. Each entry is [icon, text, action, options]. It closes on an outside
+// click, Escape, Tab or a window resize, and arrow keys move through it.
 function closeMenu(){if(menuOff)menuOff()}
 function menu(anchor,entries,stars){closeMenu();
  const box=el("div",{className:"menu",role:"menu"},...entries.filter(Boolean).map(([ic,text,fn,opt={}])=>el("button",{role:"menuitem",disabled:!!opt.off,onclick:()=>{closeMenu();fn()}},icon(ic),el("span",null,text),opt.checked&&el("b",{className:"tick"},"On"))));
@@ -246,10 +316,13 @@ function menu(anchor,entries,stars){closeMenu();
  menuOff=()=>{removeEventListener("pointerdown",outside,true);removeEventListener("keydown",keys,true);removeEventListener("resize",closeMenu);box.remove();menuOff=null};
  box.querySelector("button")?.focus({preventScroll:true})}
 
+// Five stars for your own rating; pressing the current rating clears it.
 function starsFor(i,after){const box=el("span",{className:"stars"}),mine=user.ratings[i.key]||0;
  for(let n=1;n<=5;n++)box.append(el("button",{className:n<=mine?"on":"",title:mine===n?"Clear your rating":`Rate ${n} of 5`,"aria-label":`Rate ${n} of 5`,"data-f":`star${n}:${i.key}`,onclick:()=>{user.ratings[i.key]=mine===n?0:n;save("ratings");after&&after();refresh()}},icon("star")));return box}
 
 /* ---------- covers ---------- */
+// A cover box. It tries one picture source after another and shows a music note if all fail:
+// the wanted web picture, then the one stored inside a file.
 function art(i,album){const box=el("div",{className:"art"});const none=()=>{box.classList.add("none");box.replaceChildren(icon("note"))};if(!i){none();return box}
  // an episode shows its own picture; an album shows the album's cover, or the one chosen for it
  const chosen=album&&(user.options.covers||{})[i.album];
@@ -259,44 +332,58 @@ function art(i,album){const box=el("div",{className:"art"});const none=()=>{box.
  const img=el("img",{alt:"",loading:"lazy",decoding:"async",draggable:false});img.onerror=()=>{if(tries.length)img.src=tries.shift();else none()};img.src=tries.shift();box.append(img);return box}
 
 /* ---------- loading ---------- */
+// While the program is still reading your folder, show progress and keep asking.
 async function wait(state){while(state.scanning){scanScreen(state);await new Promise(r=>setTimeout(r,350));state=await api("state")}return state}
 function scanScreen(s){if(!$("scan")){closePlayer();$("top").classList.add("hide");$$("nav button").forEach(b=>b.disabled=true);
   $("main").replaceChildren(el("div",{id:"scan",className:"setup"},el("h1",null,"Reading your episodes"),el("div",{className:"meter"},el("i")),el("div",{className:"mute"})))}
  $("scan").querySelector("i").style.width=(s.total?100*s.done/s.total:0)+"%";$("scan").querySelector(".mute").textContent=s.total?`${s.done} of ${s.total} files. The first time takes the longest.`:"Looking through the folder…"}
 
+// Takes a fresh state from the program: fill in anything missing from older saved data,
+// index the episodes, apply your options and theme, and restore the queue.
 function load(state){S=state;user=state.user;groupCache=null;
  for(const[k,d]of Object.entries({progress:{},favorites:[],ratings:{},playlists:[],queue:[],options:{},stats:{}}))user[k]??=d;
  for(const k of["days","episodes","log","finished"])user.stats[k]??={};
+ // If the same episode is on several shelves, byKey prefers the album or season copy.
  byKey={};for(const i of S.items)if(!byKey[i.key]||!["album","season","audiobook"].includes(byKey[i.key].kind))byKey[i.key]=i;
  user.options={autoplay:true,continuous:true,removeDone:false,volume:100,rate:1,effect:"off",slim:false,...user.options};
+ // Convert the old single "theme" setting into the newer mode + color pair.
  {const o=user.options,old=o.theme;delete o.theme;o.mode??=old==="light"?"light":old&&old!=="auto"?"dark":"system";o.color??=COLORS.some(c=>c[0]===old)?old:"default";o.hex??="#3d8ef0"}if(user.options.effect!=="glow")user.options.effect="off";applyLook();
  if(S.items.length)user.queue=user.queue.filter(k=>byKey[k]);            // an unplugged drive must not empty the queue
  $("autoplay").checked=user.options.autoplay;$$(".rate").forEach(s=>s.value=user.options.rate);setVolume(user.options.volume);
  $$("nav button").forEach(b=>b.disabled=false);show(S.items.length?["library"]:["setup"]);
  const q=found(user.queue);if(q.length)start(byKey[user.current]&&user.queue.includes(user.current)?byKey[user.current]:q[0],false)}
 
+// Forget what is playing, before loading a different folder.
 function unload(){remember();audio.pause();current=null;ready=false;audio.removeAttribute("src");audio.load();history_=[];document.body.classList.remove("playing");closePlayer()}
 
 /* ---------- library ---------- */
+// The library's sections: [kind, heading, label shown above one such page].
 const SHELVES=[["album","Albums","Album"],["season","Club Seasons","Club Season"],["audiobook","Audiobooks","Audiobooks"],["series","Series & Story Arcs","Series"],["collection","Collections","Collection"],["other","Playlists and other folders","Folder"]];
 // a series, collection or folder name alone does not say what it is, so it is spelled out
 const where=i=>i.kind==="series"?"Series: "+i.album:i.kind==="collection"?"Collection: "+i.album:i.album;
+// An audiobook's card shows the book number and how much is left.
 function bookCard(i,list){const p=user.progress[i.key]||{},left=p.at>10&&!p.done&&i.length;
  const sub=[i.track&&!/\[BONUS\]/i.test(i.title)?"Book "+i.track:"Bonus",p.done?"✓ Listened":left?long(Math.max(60,i.length-p.at))+" left":i.length?long(i.length):""].filter(Boolean).join("  ·  ");
  return card(i.title,sub,i,()=>current&&current.key===i.key?toggle():playList(list,i),left?p.at/i.length:0)}
+// Groups files by album name and puts each group in order:
+// by track, then episode number, then file name.
 function groups(){if(groupCache)return groupCache;const g=new Map();for(const i of S.items){if(!g.has(i.album))g.set(i.album,[]);g.get(i.album).push(i)}
  for(const[name,l]of g){l.sort((a,b)=>(a.track||999)-(b.track||999)||(a.number??99999)-(b.number??99999)||a.file.localeCompare(b.file));
   const seen=new Set();g.set(name,l.filter(i=>{const id=i.key+"|"+i.title+"|"+i.length;return !seen.has(id)&&seen.add(id)}))}   // the same file kept twice
  return groupCache=g}
 
+// Long lists are drawn 60 rows at a time: an invisible marker at the end triggers the
+// next batch as you scroll near it.
 function lazyList(id,items,make,host){const box=host||el("div");let n=0;const mark=el("div",{style:"height:1px"});
  const more=to=>{const part=items.slice(n,to).map((x,k)=>make(x,n+k));n+=part.length;mark.before(...part);limits[id]=n};
  box.replaceChildren(mark);more(Math.max(limits[id]||0,60));
  if(n<items.length){const watch=new IntersectionObserver(es=>{if(!es.some(e=>e.isIntersecting))return;watch.unobserve(mark);more(n+60);if(n<items.length)watch.observe(mark)},{rootMargin:"600px"});watch.observe(mark)}
  return box}
 
+// The thin line under a partly heard episode.
 function progressBar(i){const p=user.progress[i.key];return p&&p.at>10&&i.length?el("div",{className:"bar"},el("i",{style:`width:${Math.min(100,100*p.at/i.length)}%`})):null}
 
+// One episode row. opt.drag adds a handle, opt.num a position number, opt.extra more menu items.
 function row(i,list,opt={}){const p=user.progress[i.key]||{},fav=user.favorites.includes(i.key),mine=user.ratings[i.key];
  const go=()=>current&&current.key===i.key?toggle():playList(list,i);
  const info=[where(i),i.length?time(i.length):"",p.done?"✓ Listened":"",mine?"★".repeat(mine):""].filter(Boolean).join("  ·  ");
@@ -311,11 +398,13 @@ function row(i,list,opt={}){const p=user.progress[i.key]||{},fav=user.favorites.
    ib("more","More options",e=>rowMenu(e.currentTarget,i,opt.extra))));
  r.querySelector(".acts").childNodes.forEach((b,x)=>b.setAttribute("data-f",x+":"+i.key));return r}
 
+// The "..." menu for an episode.
 function rowMenu(anchor,i,extra=[]){const p=user.progress[i.key]||{},fav=user.favorites.includes(i.key);
  menu(anchor,[["next","Play next",()=>playNext(i)],["note","About this episode",()=>aboutDialog(i)],["queue","Add to Up Next",()=>addQueue([i])],["plus","Add to a playlist…",()=>addToPlaylist([i.key])],
   ["heart",fav?"Remove from favorites":"Add to favorites",()=>favorite(i)],
   ["check",p.done?"Mark as not listened":"Mark as listened",()=>{const q=user.progress[i.key]??={};q.done=!p.done;q.at=0;q.when=Date.now();send({heard:{[i.key]:q}});refresh()}],...extra],i)}
 
+// Descriptions already fetched this session.
 const aboutText={};
 async function about(i){if(!i.id)return{error:"Only episodes listed in the catalog have a description."};
  if(aboutText[i.id])return{text:aboutText[i.id]};const r=await api("about",{id:i.id}).catch(()=>({error:"Could not ask for it."}));if(r.text)aboutText[i.id]=r.text;return r}
@@ -323,6 +412,7 @@ async function aboutDialog(i){const r=await about(i);dialog({title:label(i),text
 
 function favorite(i){const f=user.favorites;user.favorites=f.includes(i.key)?f.filter(k=>k!==i.key):[...f,i.key];save("favorites");refresh()}
 
+// Add episodes to an existing playlist or a new one; duplicates are skipped.
 async function addToPlaylist(keys){const lists=user.playlists;
  const a=await dialog({title:"Add to a playlist",choices:lists.map(p=>[p.name,count(p.keys.length)]),input:lists.length?"Or name a new playlist":"Name for your first playlist",ok:"Create and add"});
  if(a===null)return;let p=typeof a==="number"?lists[a]:lists.find(x=>x.name===a);if(!p)lists.push(p={name:a,keys:[]});
@@ -330,11 +420,15 @@ async function addToPlaylist(keys){const lists=user.playlists;
 
 async function newPlaylist(){const n=await dialog({title:"New playlist",input:"Name",ok:"Create"});if(!n)return;user.playlists.push({name:n,keys:[]});save("playlists");show(["playlist",user.playlists.length-1])}
 
+// Open a .aiopl file: the program says which episodes you have and which are missing.
 async function importList(){let path=S.dialogs?(await api("pick",{kind:"aiopl"})).path:await dialog({title:"Open a .aiopl playlist",input:"Full path of the file",ok:"Open"});if(!path)return;
  const r=await api("import",{path});if(r.error){toast(r.error);return}user.playlists.push({name:r.name,keys:r.keys});save("playlists");refresh();
  if(r.missing.length&&!user.options.noPromo)missingDialog(r,path);else toast(`Added ${count(r.keys.length)}`+(r.missing.length?`; ${r.missing.length} are not downloaded`:""))}
 // episodes a shared playlist has and this library does not: say which, and where they can be had
+// Ask the program to start AIO Downloader (for an album, or a playlist file).
 async function complete(what){const r=await api("complete",what);toast(r.error||"Opening AIO Downloader…")}
+// The prompt for missing episodes. With a downloader folder set it can open the downloader;
+// otherwise it links to where to get it. It can be turned off.
 async function missingDialog(r,path){const n=r.missing.length,named=r.missing.filter(m=>m.title),numbers=r.missing.map(m=>m.number).filter(Boolean);
  const lines=named.slice(0,12).map(m=>(m.number?"#"+m.number+" ":"")+m.title);if(n>lines.length)lines.push(`…and ${n-lines.length} more`);
  const text=[`Added ${count(r.keys.length)} to "${r.name}". ${n===1?"One episode isn't":n+" episodes aren't"} in your library yet:`,lines.join("\n"),
@@ -345,11 +439,16 @@ async function missingDialog(r,path){const n=r.missing.length,named=r.missing.fi
  if(S.downloader)complete({path});else api("downloader",{})}
 
 /* ---------- views ---------- */
+// ---------- moving between pages ----------
 const NAV=[["library","Library"],["playlists","Playlists"],["favorites","Favorites"],["recent","Listening"],["stats","Stats"],["looks","Themes"],["setup","Folders"]];
 const spots={};                                     // how far down each page was
+// show() switches pages. It remembers how far you had scrolled, and restores that only
+// when you come back from an album or playlist.
 function show(v,back){const m=$("main"),from=view[0];if(!$("search").value)spots[view.join("/")]=m.scrollTop;
  view=v;limits={};$("search").value="";closeMenu();render();
  m.scrollTop=back||(v[0]==="library"&&from==="album")||(v[0]==="playlists"&&from==="playlist")?spots[v.join("/")]||0:0}
+// Small builders used by several pages: empty-page message, continue-listening list,
+// cover card and page heading.
 function empty(ic,title,text,...buttons){return el("div",{className:"empty"},icon(ic),el("b",null,title),el("div",null,text),...buttons)}
 const inProgress=()=>Object.entries(user.progress).filter(([k,p])=>byKey[k]&&p.at>10&&!p.done&&!p.hidden).sort((a,b)=>b[1].when-a[1].when).map(([k])=>byKey[k]);
 function card(title,sub,first,fn,ratio,album){return el("button",{className:"card",title,"data-f":"card:"+title,onclick:fn},art(first,album),el("b",null,title),el("span",{className:"mute"},sub),ratio>0&&el("div",{className:"bar"},el("i",{style:`width:${100*ratio}%`})))}
@@ -359,13 +458,17 @@ function header(title,first,list,album,...more){const secs=list.reduce((a,i)=>a+
 const backTo=(text,v)=>el("button",{className:"back",onclick:()=>show([v],true)},icon("left"),text);
 const listPage=(id,title,list,none)=>[el("h1",null,title),list.length?el("div",null,el("div",{className:"head"},el("div",null,el("div",{className:"mute"},count(list.length)),el("div",{className:"btns"},tb("play","Play all",()=>playList(list,list[0]),"main"),tb("queue","Add to Up Next",()=>addQueue(list))))),lazyList(id,list,i=>row(i,list))):none];
 
+// Draws the current page from scratch, then puts scroll position and keyboard focus back.
 function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("search").value),focus=document.activeElement?.getAttribute("data-f");
  $$("nav button").forEach(b=>{const on=!q&&(b.dataset.view===name||(name==="album"&&b.dataset.view==="library")||(name==="playlist"&&b.dataset.view==="playlists"));b.classList.toggle("on",on)});
  $("top").classList.toggle("hide",!S.items.length||name==="stats"||name==="looks");let out=[];
+ // Typing in the search box replaces the page with results. A bare number matches that
+ // episode; otherwise every word must appear.
  if(q){const number=/^\s*#?\s*0*(\d+)\s*$/.exec($("search").value),words=q.split(" ");
   const hits=unique(S.items.filter(i=>number?String(i.number)===number[1]:(t=>words.every(w=>t.includes(w)))(plain(label(i)+" "+i.album)))).sort((a,b)=>(a.number??1e9)-(b.number??1e9));
   out=[el("h1",null,`${hits.length} found`),hits.length?lazyList("search:"+q,hits,i=>row(i,hits)):empty("search","Nothing matches","Try part of a title, an album name or an episode number.")]}
  else if(name==="setup")out=[setupView()];
+ // LIBRARY: continue listening, filter buttons, then one section per kind of group.
  else if(name==="library"){const g=groups(),going=inProgress().slice(0,4),sections=[];
   if(going.length)out.push(el("div",{className:"title-row"},el("h2",null,"Continue listening"),el("button",{className:"link",textContent:"Clear",onclick:()=>forget(inProgress())})),el("div",{className:"resume"},...going.map(i=>el("div",{className:"item"},el("button",{"data-f":"resume:"+i.key,onclick:()=>current&&current.key===i.key?toggle():playList(groups().get(i.album)||[i],(groups().get(i.album)||[i]).find(x=>x.key===i.key)||i)},art(i),el("span",null,el("b",null,label(i)),el("span",{className:"mute"},i.length?`${long(Math.max(60,i.length-user.progress[i.key].at))} left`:i.album),progressBar(i))),ib("x","Remove from Continue listening",()=>forget([i]))))));
   const present=SHELVES.filter(([k])=>[...g].some(([,l])=>l.some(i=>i.kind===k)));
@@ -373,22 +476,28 @@ function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("
   const chip=(k,text)=>el("button",{className:"chip"+(shelf===k?" on":""),textContent:text,"aria-pressed":String(shelf===k),"data-f":"shelf:"+k,onclick:()=>{user.options.shelf=k;save("options");render()}});
   if(present.length>1)out.push(el("div",{className:"chips"},chip("","All"),...present.map(([k,title])=>chip(k,title))));
   for(const[kind,title]of present){if(shelf&&shelf!==kind)continue;
+   // Audiobooks get one card per book rather than one card for the whole set.
    if(kind==="audiobook"){const books=[...g.values()].flat().filter(i=>i.kind===kind).sort((a,b)=>(a.track||999)-(b.track||999));
     sections.push([title,el("div",{className:"title-row"},el("h2",null,title),el("button",{className:"link",textContent:"Show as a list",onclick:()=>show(["album",books[0].album])})),el("div",{className:"cards"},...books.map(i=>bookCard(i,books)))]);continue}
    const list=[...g].filter(([,l])=>l[0].kind===kind).sort((a,b)=>(a[1][0].order??9999)-(b[1][0].order??9999)||a[0].localeCompare(b[0],undefined,{numeric:true}));
    if(!list.length)continue;const h=el("h2",null,title,el("small",null,String(list.length)));
    sections.push([title,h,el("div",{className:"cards"},...list.map(([n,l])=>{const done=l.filter(i=>user.progress[i.key]?.done).length;return card(n,count(l.length)+(done?`  ·  ${done===l.length?"all":done} listened`:""),l[0],()=>show(["album",n]),done/l.length,true)}))])}
   for(const[,h,c]of sections)out.push(h,c)}
+ // ONE ALBUM (or season, series...), with the "missing episodes" button when it applies.
  else if(name==="album"){const l=groups().get(arg)||[];out=[backTo("Library","library"),el("div",{className:"mute"},(SHELVES.find(x=>x[0]===l[0]?.kind)||[])[2]||""),header(arg,l[0],l,true,...(S.downloader&&S.gaps[arg]?[tb("plus",S.gaps[arg]===1?"Get the missing episode":`Get the missing ${S.gaps[arg]} episodes`,()=>complete({album:arg}))]:[])),lazyList("album:"+arg,l,i=>row(i,l,{extra:[["library","Use as the cover for this list",()=>{(user.options.covers??={})[arg]=i.key;save("options");render();toast("Cover changed","Undo",()=>{delete user.options.covers[arg];save("options");render()})}]]}))]}
+ // FAVORITES
  else if(name==="favorites")out=listPage("fav","Favorites",found(user.favorites),empty("heart","No favorites yet","Press the heart on an episode to keep it here."));
+ // LISTENING: everything partly heard.
  else if(name==="recent"){const going=inProgress();out=listPage("recent","Continue listening",going,empty("clock","Nothing to continue","Episodes you stop partway through show up here."));
   if(going.length)out.splice(1,0,el("p",null,el("button",{className:"link",textContent:"Clear this list",onclick:()=>forget(going)})))}
  else if(name==="stats")out=statsView();
  else if(name==="looks")out=looksView();
+ // ALL PLAYLISTS
  else if(name==="playlists"){out=[el("h1",null,"My playlists")];
   if(user.playlists.length)out.push(el("div",{className:"head"},el("div",null,el("div",{className:"btns"},tb("plus","New playlist",newPlaylist,"main"),tb("folder","Open .aiopl file",importList)))),
    el("div",{className:"cards"},...user.playlists.map((p,n)=>card(p.name,count(found(p.keys).length),found(p.keys)[0],()=>show(["playlist",n])))));
   else out.push(empty("playlists","No playlists yet","Make your own, or open a .aiopl file you already have.",tb("plus","New playlist",newPlaylist,"main"),tb("folder","Open .aiopl file",importList)))}
+ // ONE PLAYLIST: can be reordered, renamed, exported and deleted.
  else if(name==="playlist"){const p=user.playlists[arg];if(!p)return show(["playlists"]);const l=found(p.keys),changed=()=>{save("playlists");render()};
   const move=(from,to)=>{if(to<0||to>=l.length)return;const a=p.keys.indexOf(l[from].key),b=p.keys.indexOf(l[to].key);const[k]=p.keys.splice(a,1);p.keys.splice(b,0,k);changed()};
   out=[backTo("Playlists","playlists"),header(p.name,l[0],l,false,ib("more","Playlist options",e=>menu(e.currentTarget,[
@@ -399,6 +508,8 @@ function render(){const m=$("main"),keep=m.scrollTop,[name,arg]=view,q=plain($("
  m.replaceChildren(el("div",{className:"page"},...out));m.scrollTop=keep;
  if(focus)m.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})}
 
+// Drag-and-drop reordering for a row. Dropping on the top half puts it above, the bottom
+// half below.
 function draggable(r,n,move){
  const clear=()=>r.classList.remove("drop-before","drop-after"),after=e=>{const b=r.getBoundingClientRect();return e.clientY>b.top+b.height/2};
  r.onpointerdown=e=>{r.draggable=!e.target.closest("b,.mute")};           // text stays selectable
@@ -411,6 +522,7 @@ function draggable(r,n,move){
  r.draggable=true}
 function flash(n){const rows=[...(isOpen()?$("qlist"):$("main")).querySelectorAll(".row")];const x=rows[n];if(x){x.classList.add("moved");x.scrollIntoView({block:"nearest"})}}
 
+// The Folders page: the three folder or file boxes. Submitting it rescans.
 function setupView(){const field=(id,title,hint,kind,value,example)=>{const input=el("input",{id,type:"text",value:value||"",placeholder:example,spellcheck:false});
   return el("div",{className:"step"},el("label",{htmlFor:id},title),el("div",{className:"mute"},hint),el("div",{className:"pick"},input,S.dialogs&&tb("folder","Browse",async()=>{const r=await api("pick",{kind});if(r.path)input.value=r.path})))};
  const loaded=S.items.length,note=el("div",{className:"mute",role:"status"},loaded?`${loaded} files loaded · catalog lists ${S.catalog_count} · AIO Player ${S.version}`:`AIO Player ${S.version}`);
@@ -424,18 +536,25 @@ function setupView(){const field=(id,title,hint,kind,value,example)=>{const inpu
   field("downloader","3. AIO Downloader folder (optional)","Lets you send missing episodes to AIO Downloader.","folder",S.settings.downloader||"","Folder that holds AIO Downloader"),
   el("div",{className:"go"},el("button",{className:"btn main",textContent:loaded?"Read the folder again":"Read the folder"}),note))}
 
+// ---------- continue listening ----------
+// "Remove" only hides an entry; your position in the episode is kept.
 /* ---------- continue listening, stats, themes ---------- */
 function forget(list){const before=list.map(i=>i.key);for(const k of before)user.progress[k].hidden=true;save("progress");render();
  toast(before.length===1?"Removed from Continue listening":"Continue listening cleared","Undo",()=>{for(const k of before)delete user.progress[k].hidden;save("progress");render()})}
 
+// ---------- listening stats ----------
+// Stats are kept per day: seconds listened, seconds per episode, and what you finished.
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
+// Counts real listening time. Jumps (seeking) are ignored: only small steps forward count,
+// divided by the playback speed so that it measures your time, not the episode's.
 let heardAt=null,statsDrawn=0;                                   // where the audio was at the last count
 function count_time(){const t=audio.currentTime,step=t-heardAt;const ok=heardAt!==null&&!audio.paused&&!seeking&&step>0&&step<3*(audio.playbackRate||1);heardAt=t;if(!ok||!current)return;
  const secs=step/(audio.playbackRate||1),day=dayKey(new Date()),e=user.stats.episodes[current.key]??={secs:0};e.secs+=secs;const l=user.stats.log[day]??={};l[current.key]=(l[current.key]||0)+secs;user.stats.days[day]=(user.stats.days[day]||0)+secs}
 
 const PERIODS=[["day","Day"],["week","Week"],["month","Month"],["year","Year"]];
 let period="week",back=0;                          // which stretch of time, and how many of them ago
+// The list of days in the chosen day, week, month or year.
 function span(){const d=new Date();d.setHours(12,0,0,0);let from=new Date(d),to;
  if(period==="day"){from.setDate(d.getDate()-back);to=new Date(from)}
  else if(period==="week"){from.setDate(d.getDate()-d.getDay()-7*back);to=new Date(from);to.setDate(from.getDate()+6)}
@@ -443,6 +562,7 @@ function span(){const d=new Date();d.setHours(12,0,0,0);let from=new Date(d),to;
  else{from=new Date(d.getFullYear()-back,0,1,12);to=new Date(d.getFullYear()-back,11,31,12)}
  const list=[];for(const x=new Date(from);x<=to;x.setDate(x.getDate()+1))list.push(new Date(x));return list}
 
+// Adds up the chosen days and draws the tiles, bar chart and top lists.
 function statsView(){const st=user.stats,dates=span(),keys=dates.map(dayKey),spent=s=>{const t=Math.floor(s),m=Math.floor(t/60);return t<60?`${t} sec`:m<60?`${m} min ${t%60} sec`:`${Math.floor(m/60)} hr ${m%60} min`};
  const total=keys.reduce((a,k)=>a+(st.days[k]||0),0),eps={},done=new Set();
  for(const day of keys){for(const[k,s]of Object.entries(st.log[day]||{}))eps[k]=(eps[k]||0)+s;for(const k of st.finished[day]||[])done.add(k)}
@@ -472,13 +592,18 @@ function statsView(){const st=user.stats,dates=span(),keys=dates.map(dayKey),spe
   most.length>0&&el("h2",null,"Top albums and collections"),most.length>0&&table(Object.entries(albums).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([a,s])=>[a,spent(s)])),
   el("p",null,tb("trash","Reset all stats…",async()=>{if(await dialog({title:"Reset all your stats?",text:"This erases every day, week, month and year. Listened marks and resume positions stay.",ok:"Reset",danger:true})){user.stats={days:{},episodes:{},log:{},finished:{}};back=0;save("stats");render()}}))].filter(Boolean)}
 
+// ---------- themes ----------
+// The built-in colors: [saved name, shown name, main color].
 const COLORS=[["default","Gold","#f0ab4c"],["orange","Orange","#ff7a29"],["green","Green","#35b872"],["blue","Blue","#3d8ef0"],["purple","Purple","#8b5cf6"],["red","Red","#e5484d"]];
 const MODES=[["system","Match system"],["light","Light"],["dark","Dark"]];
 const darkSystem=matchMedia("(prefers-color-scheme: dark)");
+// Color math: split a hex color, blend two, and measure brightness and contrast.
 const rgb=h=>[1,3,5].map(x=>parseInt(h.slice(x,x+2),16));
 const mix=(a,b,t)=>{const x=rgb(a),y=rgb(b);return"#"+x.map((v,n)=>Math.round(v+(y[n]-v)*t).toString(16).padStart(2,"0")).join("")};
 const lum=h=>rgb(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,n)=>a+v*[.2126,.7152,.0722][n],0);
 const contrast=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((m,n)=>n-m);return(x+.05)/(y+.05)};
+// Builds a full set of theme colors from one color, adjusting the accent until text
+// in it is readable on the background.
 function palette(color,dark){const m=(base,t)=>mix(base,color,t);
  const p=dark?{bg:m("#101114",.07),side:m("#0b0c0e",.07),panel:m("#191b20",.09),hover:m("#22252c",.14),line:m("#2b2f37",.18),text:m("#f1f1f1",.06),mute:m("#a2a6ae",.2),soft:m("#15161a",.26)}
   :{bg:m("#f8f8f7",.05),side:m("#eeeeec",.08),panel:"#ffffff",hover:m("#ebebe9",.11),line:m("#dbdbd8",.15),text:m("#1d1f25",.08),mute:m("#565a63",.1),soft:m("#ffffff",.17)};
@@ -487,14 +612,17 @@ function palette(color,dark){const m=(base,t)=>mix(base,color,t);
 const colorOf=o=>o.color==="custom"?o.hex:(COLORS.find(c=>c[0]===o.color)||COLORS[0])[2];
 const isDark=()=>user.options.mode==="dark"||(user.options.mode!=="light"&&darkSystem.matches);
 const VARS=["bg","side","panel","hover","line","text","mute","soft","accent","on"];
+// Puts the chosen mode and color into effect.
 function applyLook(){const o=user.options,root=document.documentElement,dark=isDark();root.dataset.theme=dark?"dark":"light";
  const p=o.color==="default"?null:palette(colorOf(o),dark);for(const v of VARS)p?root.style.setProperty("--"+v,p[v]):root.style.removeProperty("--"+v);
  $("effect").checked=o.effect==="glow";$("player").classList.toggle("slim",!!o.slim);const b=$("slim");delete b.dataset.icon;setIcon(b,o.slim?"left":"right");b.title=o.slim?"Widen Up Next":"Shrink Up Next";b.setAttribute("aria-label",b.title);drawEffect()}
 darkSystem.addEventListener("change",()=>{if(S.items&&user.options){applyLook();if(view[0]==="looks")render()}});
 function setLook(key,value){user.options[key]=value;save("options");applyLook()}
+// Adds or removes the blurred cover behind the expanded player.
 function drawEffect(){const box=$("fx"),kind=user.options.effect;box.replaceChildren();if(!isOpen()||!current)return;
  if(kind==="glow")box.append(el("img",{alt:"",src:current.art||`cover/${current.cover}?v=${S.scans}`,onerror:e=>e.target.remove()}));
 }
+// The Themes page.
 function looksView(){const o=user.options,dark=isDark(),pick=(key,v)=>{setLook(key,v);render()};
  const swatch=(v,name,color)=>{const b=el("button",{type:"button",className:o.color===v?"on":"","data-f":"color:"+v,"aria-pressed":String(o.color===v),onclick:()=>pick("color",v)},el("i"),name);
   const base=v==="default"?(dark?{bg:"#131519",panel:"#1b1e24",line:"#2c3039",text:"#eceae6",accent:"#f0ab4c"}:{bg:"#f6f4f0",panel:"#ffffff",line:"#ded9cf",text:"#1e2026",accent:"#955700"}):palette(color,dark);
@@ -507,22 +635,31 @@ function looksView(){const o=user.options,dark=isDark(),pick=(key,v)=>{setLook(k
   el("h2",null,"Expanded player"),el("div",{className:"setting"},el("label",{className:"switch"},"Cover glow ",el("input",{type:"checkbox",checked:o.effect==="glow",onchange:e=>setLook("effect",e.target.checked?"glow":"off")}))),
   el("p",{className:"mute"},"A soft blur of the cover's colors behind the expanded player.")]}
 
+// ---------- Up Next and playback ----------
+// user.queue is a list of episode keys. "handBuilt" notes that you arranged it yourself,
+// so that replacing it can offer Undo.
 /* ---------- queue and playback ---------- */
 function queued(){user.options.handBuilt=true;save("queue","options")}
+// Add to the end, or right after the current episode.
 function addQueue(list){const add=unique(list).map(i=>i.key).filter(k=>!user.queue.includes(k));user.queue.push(...add);
  if(add.length)queued();toast(add.length?`Added ${count(add.length)} to Up Next`:"Already in Up Next");if(!current&&user.queue.length)start(byKey[user.queue[0]],false);drawQueue()}
 function playNext(i){if(!current){addQueue([i]);return}if(i.key===current.key)return;user.queue=user.queue.filter(k=>k!==i.key);
  const at=user.queue.indexOf(current.key);user.queue.splice(at<0?spot:at+1,0,i.key);queued();drawQueue();toast("Will play next")}
+// Play a list starting at one episode: the rest of the list becomes Up Next.
 function playList(list,i){const old=user.queue,built=user.options.handBuilt,was=current;for(const x of list)byKey[x.key]=x;
  user.queue=unique(list.slice(Math.max(0,list.indexOf(i)))).map(x=>x.key);user.options.handBuilt=false;history_=[];save("queue","options");start(i,true);
  if(built&&old.some(k=>!user.queue.includes(k)))toast("Up Next was replaced","Undo",()=>{user.queue=old;queued();if(was)start(was,!audio.paused);drawQueue()})}
 function dequeue(n){const at=current?user.queue.indexOf(current.key):-1;if(n===at)spot=n;else if(at<0&&n<spot)spot--;user.queue.splice(n,1);save("queue");drawQueue()}
 
+// Saves your position. Past 95% counts as finished. "last" is used while the window is
+// closing, when only a small "keepalive" request can still get through.
 function remember(last){if(!current||!ready||!audio.duration)return;const p=user.progress[current.key]??={},t=audio.currentTime,d=audio.duration;
  if(t>d*.95){if(!p.done){const day=dayKey(new Date());(user.stats.finished[day]??=[]).push(current.key)}p.done=true;p.at=0}else p.at=t;p.when=Date.now();const body={heard:{[current.key]:p}};
  if(!last)body.stats=user.stats;
  if(last)fetch("save",{method:"POST",body:JSON.stringify(body),keepalive:true});else send(body)}
 
+// Loads an episode into the audio element, resumes where you stopped, and updates the screen.
+// Also tells the system, so keyboard media keys and overlays show it.
 function start(i,play){if(!i)return;remember();heardAt=null;ready=false;failed=false;current=i;const at=user.queue.indexOf(i.key);if(at>=0)spot=at;
  if(user.current!==i.key){user.current=i.key;save("current")}
  audio.src=`audio/${i.n}?v=${S.scans}`;audio.defaultPlaybackRate=audio.playbackRate=user.options.rate;
@@ -532,21 +669,26 @@ function start(i,play){if(!i)return;remember();heardAt=null;ready=false;failed=f
  if("mediaSession"in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:label(i),album:i.album,artwork:[{src:new URL(`cover/${i.cover}?v=${S.scans}`,location.href).href}]});
  drawNow();mark();tick()}
 
+// What plays next: the queue, or (if allowed) the next episode of the same album.
 function following(){const at=user.queue.indexOf(current.key);let k=user.queue[at<0?spot:at+1];
  if(!k&&user.options.continuous){const l=groups().get(current.album)||[],x=l.findIndex(i=>i.key===current.key),n=x<0?null:l[x+1];
   if(n){k=n.key;byKey[k]=n;user.queue=[...user.queue.filter(q=>q!==k),k]}}return byKey[k]}
 function skip(play){if(!current)return;const from=current.key,n=following();if(!n){toast("That was the last one.");return}history_.push(from);save("queue");start(n,play)}
+// Previous restarts the episode if you are more than 5 seconds in.
 function previous(){if(!current)return;if(audio.currentTime>5){audio.currentTime=0;return}const at=user.queue.indexOf(current.key);
  let k=history_.pop();while(k&&(!byKey[k]||k===current.key))k=history_.pop();k??=user.queue[(at<0?spot:at)-1];
  if(!k){audio.currentTime=0;return}if(!user.queue.includes(k)){user.queue.splice(at<0?spot:at,0,k);save("queue")}start(byKey[k],!audio.paused)}
+// Runs when an episode ends.
 function finished(){remember();const done=current,n=following();if(n)history_.push(done.key);
  if(user.options.removeDone){const at=user.queue.indexOf(done.key);if(at>=0){user.queue.splice(at,1);spot=at}}
  save("queue");if(n)start(n,user.options.autoplay);else drawQueue();if(view[0]!=="setup")render()}
 function stop(){unload();user.queue=[];save("queue");refresh()}
+// Skip seconds forward or back, and play or pause.
 const jump=s=>{if(current&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+s))};
 const toggle=()=>{if(!current)return;if(failed){start(current,true);return}audio.paused?audio.play().catch(()=>{}):audio.pause()};
 
 /* ---------- now playing, player view ---------- */
+// ---------- keeping the screen up to date ----------
 function refresh(){drawNow();drawQueue();if(view[0]!=="setup")render()}
 function mark(){$$(".row[data-key]").forEach(r=>r.classList.toggle("now",!!current&&r.dataset.key===current.key));drawQueue()}
 function drawNow(){if(!current)return;const i=current,fav=user.favorites.includes(i.key);
@@ -557,10 +699,12 @@ function drawNow(){if(!current)return;const i=current,fav=user.favorites.include
   $("ptitle").replaceChildren(el("h1",null,label(i)),el("div",{className:"mute"},where(i)),i.id?link:"",text)}
  $("pstars").replaceChildren(starsFor(i));
  $$('[data-act="fav"]').forEach(b=>{b.classList.toggle("on",fav);b.title=fav?"Remove from favorites":"Add to favorites";b.setAttribute("aria-label",b.title)})}
+// The expanded player. While open, the page behind it is made inactive.
 const isOpen=()=>!$("player").classList.contains("hide");
 function openPlayer(){if(!current)return;closeMenu();$("player").classList.remove("hide");$("app").inert=true;document.querySelector("footer").inert=true;limits.queue=0;drawQueue();
  $("qlist").querySelector(".now")?.scrollIntoView({block:"nearest"});$("player").scrollTop=0;drawEffect();$("close").focus()}
 function closePlayer(){if(!isOpen())return;closeMenu();$("player").classList.add("hide");$("app").inert=false;document.querySelector("footer").inert=false}
+// Draws the Up Next list in the expanded player.
 function drawQueue(){if(!isOpen())return;const box=$("qlist"),keep=box.scrollTop,list=user.queue.filter(k=>byKey[k]);
  const move=(from,to)=>{const[x]=user.queue.splice(from,1);user.queue.splice(to,0,x);queued();drawQueue()};
  if(!list.length){box.replaceChildren(empty("queue","Up Next is empty",'Add episodes with the "Add to Up Next" button.'));return}
@@ -571,6 +715,7 @@ function drawQueue(){if(!isOpen())return;const box=$("qlist"),keep=box.scrollTop
     ["up","Move up",()=>move(n,n-1),{off:!n}],["dn","Move down",()=>move(n,n+1),{off:n===user.queue.length-1}],["plus","Add to a playlist…",()=>addToPlaylist([k])]]))),
    el("span",{className:"grip",title:"Drag to reorder"},icon("grip")));
   draggable(r,n,move);return r},box);box.scrollTop=keep}
+// The options menu at the top of Up Next.
 function queueMenu(anchor){const flip=k=>()=>{user.options[k]=!user.options[k];save("options")};
  menu(anchor,[["x","Remove all",()=>{user.queue=current?[current.key]:[];spot=0;user.options.handBuilt=false;save("queue","options");drawQueue()}],
   ["trash","Remove each episode when it ends",flip("removeDone"),{checked:user.options.removeDone}],
@@ -578,6 +723,7 @@ function queueMenu(anchor){const flip=k=>()=>{user.options[k]=!user.options[k];s
   ["plus","Add all to a playlist…",()=>addToPlaylist(user.queue.filter(k=>byKey[k]))],
   ["stop","Stop and close the player",stop]])}
 
+// Slider fill, volume, the time readout and the play/pause icon.
 function paintRange(r){r.style.setProperty("--p",100*(r.value-r.min)/(r.max-r.min)+"%")}
 function setVolume(v){audio.volume=v/100;$$(".vol").forEach(r=>{r.value=v;paintRange(r)});$$('[data-act="mute"]').forEach(b=>{setIcon(b,+v?"vol":"muted");b.title=+v?"Mute":"Unmute";b.setAttribute("aria-label",b.title)})}
 let seeking=false;
@@ -585,6 +731,9 @@ function tick(){const d=(ready&&audio.duration)||current?.length||0,t=ready?audi
  $$(".len").forEach(e=>e.textContent=time(d));if(seeking)return;$$(".at").forEach(e=>e.textContent=time(t));$$(".pos").forEach(r=>{r.value=d?1000*t/d:0;paintRange(r)})}
 function playIcon(){$$('[data-act="play"]').forEach(b=>{setIcon(b,audio.paused?"play":"pause");b.title=(audio.paused?"Play":"Pause")+" (space)";b.setAttribute("aria-label",b.title)})}
 
+// ---------- wiring ----------
+// Everything below runs once at start-up: it builds the menu and buttons and connects
+// each control to the functions above.
 /* ---------- wiring ---------- */
 $$("nav").forEach(n=>n.append(el("div",{className:"brand"},icon("radio"),el("span",null,"AIO Player")),...NAV.map(([v,t])=>el("button",{"data-view":v,onclick:()=>show([v])},icon({library:"library",playlists:"playlists",favorites:"heart",recent:"clock",stats:"chart",looks:"palette",setup:"folder"}[v]),el("span",null,t)))));
 $$("[data-transport]").forEach(box=>box.append(...[["back","Back 30 seconds","jump"],["prev","Previous"],["play","Play","big"],["next","Next"],["fwd","Forward 30 seconds","jump"]].map(([a,t,c])=>{const b=ib(a,t,null,c);b.dataset.act=a;b.dataset.icon=a;return b})));
@@ -597,16 +746,20 @@ addEventListener("click",e=>{if(String(getSelection())&&Math.hypot(e.clientX-dow
 $("slim").onclick=()=>setLook("slim",!user.options.slim);setIcon($("qmenu"),"more");
 $$(".rate").forEach(s=>s.append(...[.75,1,1.25,1.5,1.75,2].map(v=>el("option",{value:v,textContent:v+"×"}))));
 let lastVolume=100;
+// What each data-act button does.
 const ACT={back:()=>jump(-30),fwd:()=>jump(30),play:toggle,prev:previous,next:()=>skip(!audio.paused),fav:()=>current&&favorite(current),open:openPlayer,
  mute:()=>{const v=user.options.volume;if(v)lastVolume=v;user.options.volume=v?0:lastVolume||100;setVolume(user.options.volume);save("options")}};
 $$("[data-act]").forEach(b=>b.onclick=()=>ACT[b.dataset.act]());
 $("mini").onclick=openPlayer;$("close").onclick=closePlayer;$("qmenu").onclick=e=>queueMenu(e.currentTarget);
+// The position slider: show the time while dragging, and jump when released.
 $$(".pos").forEach(r=>{const done=()=>{if(seeking&&ready&&audio.duration){audio.currentTime=r.value/1000*audio.duration;seeking=false;remember()}seeking=false};
  r.oninput=()=>{seeking=true;paintRange(r);$$(".at").forEach(e=>e.textContent=time(r.value/1000*(audio.duration||0)))};r.onchange=done;r.onpointerup=done;r.onpointercancel=done});
 $$(".vol").forEach(r=>{r.oninput=()=>{user.options.volume=+r.value;setVolume(r.value)};r.onchange=()=>save("options")});
 $$(".rate").forEach(s=>s.onchange=()=>{user.options.rate=+s.value;audio.defaultPlaybackRate=audio.playbackRate=+s.value;$$(".rate").forEach(x=>x.value=s.value);save("options")});
 $("autoplay").onchange=e=>{user.options.autoplay=e.target.checked;save("options")};
 $("search").oninput=()=>{limits={};render();$("main").scrollTop=0};
+// ---------- audio events ----------
+// While playing: count time, move the slider, and save your position every 5 seconds.
 audio.ontimeupdate=()=>{count_time();tick();
  if(view[0]==="stats"&&!$("search").value&&!document.querySelector("dialog[open]")&&Date.now()-statsDrawn>1000){statsDrawn=Date.now();render()}
  if(!audio.paused&&current&&user.progress[current.key])delete user.progress[current.key].hidden;if(Date.now()-lastSave>5000&&!audio.paused){lastSave=Date.now();remember()}};
@@ -614,6 +767,8 @@ audio.onseeking=()=>{heardAt=null};
 audio.onplay=audio.onpause=()=>{heardAt=null;playIcon();$("player").classList.toggle("playing",!audio.paused);if(audio.paused&&!audio.ended)remember()};
 audio.onemptied=playIcon;audio.onended=finished;
 audio.onerror=()=>{if(!current)return;failed=true;playIcon();toast(/\.(m4a|m4b)$/i.test(current.file)&&!audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')?"This window cannot play M4A files. See the Linux note in the README.":"This file could not be played. If you moved it, open Folders and read the folder again.")};
+// ---------- keyboard ----------
+// Space, arrows, "/" and Escape. Keys are left alone while you are typing in a box.
 let tabbing=false;addEventListener("pointerdown",()=>tabbing=false,true);addEventListener("keydown",e=>{if(e.key==="Tab")tabbing=true},true);
 addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
  const t=e.target,typing=t.matches("input[type=text],input[type=search],select");
@@ -624,8 +779,11 @@ addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.query
  else if(e.code==="Space"&&!t.matches("input[type=checkbox]")&&!t.closest(".menu")&&!(tabbing&&t.matches("button"))){e.preventDefault();toggle()}
  else if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&!t.matches("input")){e.preventDefault();jump(e.key==="ArrowLeft"?-10:10)}});
 addEventListener("keyup",e=>{if(e.code==="Space"&&!tabbing&&e.target.matches("button")&&!e.target.closest(".menu,dialog"))e.preventDefault()});
+// Media keys on the keyboard or headset.
 if("mediaSession"in navigator){const set=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch{}};set("play",toggle);set("pause",toggle);set("previoustrack",previous);set("nexttrack",()=>skip(true));set("seekbackward",()=>jump(-30));set("seekforward",()=>jump(30))}
+// Save the position one last time when the window closes.
 addEventListener("pagehide",()=>remember(true));
 playIcon();
+// Start: ask the program for its state, wait out any scan, then draw the first page.
 api("state").then(wait).then(load).catch(()=>$("main").replaceChildren(empty("radio","AIO Player is not responding","Close this window and start it again.")));
 </script></body></html>
