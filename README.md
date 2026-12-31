@@ -50,7 +50,7 @@ Add new downloads with **Read the folder again** under **Folders**.
 - If an opened `.aiopl` playlist has episodes you don't have, it lists them and points you to
   [AIO Downloader](https://github.com/davk-418/adventures-in-odyssey-downloader) (choose **Don't show this message again** to turn this off)
 - With the AIO Downloader folder set (**Folders**, box 3), missing episodes open straight in the downloader:
-  from a playlist, or from **Get the missing episodes** on an album, season or series page (needs downloader 9.7 or newer)
+  from a playlist, or from **Get the missing episodes** on an album, season or series page (downloads go to your episode folder; needs downloader 9.8 or newer)
 - Listening stats by day, week, month and year: time listened, episodes finished and most played
 - Light, dark or match-system themes in several colors or your own, and an optional cover glow
 - **About this episode** shows its description (in the expanded player and each episode's menu)

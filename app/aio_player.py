@@ -30,7 +30,7 @@ try:
 except ImportError:
     webview = None
 
-VERSION = "V2.1"
+VERSION = "V2.2"
 DOWNLOADER_PAGE = "https://github.com/davk-418/adventures-in-odyssey-downloader"
 API_BASE = "https://fotf.my.site.com/aio/services/apexrest/v1"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -412,13 +412,13 @@ def downloader_root(folder):
     return None
 
 
-def start_downloader(root, playlist):
-    """Open AIO Downloader's window with a playlist file already listed."""
+def start_downloader(root, playlist, folder):
+    """Open AIO Downloader's window with a playlist file already listed, saving into the player's folder."""
     if os.name == "nt":
-        command = [sys.executable, "-B", str(root / "AIO Downloader.pyw"), str(playlist)]
+        command = [sys.executable, "-B", str(root / "AIO Downloader.pyw"), str(playlist), str(folder)]
     else:                                           # its start script uses its own Python packages
         system = "mac" if sys.platform == "darwin" else "linux"
-        command = ["bash", str(root / system / "start.sh"), str(playlist)]
+        command = ["bash", str(root / system / "start.sh"), str(playlist), str(folder)]
     subprocess.Popen(command, cwd=str(root), start_new_session=True)
 
 
@@ -607,7 +607,7 @@ class Player:
         DATA.mkdir(parents=True, exist_ok=True)
         playlist = DATA / "missing.aiopl"
         write_json(playlist, {"contentGroupings": [{"name": name, "contentList": [{"id": i} for i in ids]}]})
-        start_downloader(root, playlist)
+        start_downloader(root, playlist, self.settings.get("folder", ""))
         return {}
 
     def get_downloader(self, body):
