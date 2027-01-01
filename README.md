@@ -54,7 +54,6 @@ Add new downloads with **Read the folder again** under **Folders**.
 - Listening stats by day, week, month and year: time listened, episodes finished and most played
 - Light, dark or match-system themes in several colors or your own, and an optional cover glow
 - **About this episode** shows its description (in the expanded player and each episode's menu)
-- Text can be selected and copied
 - Shrink the Up Next side of the expanded player, and clear "Continue listening"
 - Favorites, your own star ratings, "listened" marks and resume where you stopped
 
